@@ -1,0 +1,10 @@
+name: mind_high
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_w8b          # (a) MIND instead of CFOG in the re-rank (docs/analysis/mind_rerank.md); baselines d975c3 / e1620b (t8k_w8b), gate2 replay vs 9dccb1
+frames: all
+changes:                            # experiments/t8k_w8b.yaml +
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: mind     # Vendetta675's study (docs/LOCAL_T8K_MIND.md): radius 1, sigma 1.0, alpha 3 fixed in advance
+  coarse.rerank.mind: {alpha: 3.0, radius: 1, sigma: 1.0}

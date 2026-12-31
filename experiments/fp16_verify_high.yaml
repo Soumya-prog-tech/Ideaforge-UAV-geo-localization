@@ -1,0 +1,14 @@
+name: fp16_verify_high
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_w8b          # mind_nms_high (a53954) + XoFTR TensorRT fp16 (nano_t8k T8K_RUN.md: "fp16 XoFTR (was fp32): +0.4", 500 frames)
+frames: all
+changes:                            # experiments/mind_nms_high.yaml +
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: mind
+  coarse.rerank.mind: {alpha: 3.0, radius: 1, sigma: 1.0}
+  coarse.high_alt_nms: {above_m: 1000, radius_frac: 0.25, k: 80}
+  # trt = the three XoFTR parts as fp16 TensorRT engines (trt_fp32 in r3.yaml / a53954); built at start-up like the fp32 ones
+  # (geoloc.serve.engine.prepare_matcher; each part checked against PyTorch, cosine >= 0.97, else that part runs in PyTorch)
+  verify.engine: trt

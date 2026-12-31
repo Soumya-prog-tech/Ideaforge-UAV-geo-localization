@@ -1,0 +1,22 @@
+# Synthetic eval kit (scripts/synth_engine.py export-kit, commit fad0f53-dirty): 2000 samples of ['all'] blocks from
+# /media/soumya/Windows-SSD/geoloc/gate2_from_map/hw1x/shards. lat_sc/lon_sc = the engine's search prior; preprocess / models as configs/datasets/ideaforge_high_clean_w1x.yaml;
+# lat/lon_gtruth = the camera position.
+name: syn_hw1x
+dataset: /media/soumya/Windows-SSD/geoloc/gate2_from_map/hw1x/kit
+metadata: /media/soumya/Windows-SSD/geoloc/gate2_from_map/hw1x/kit/metadata.csv
+prior:
+  radius_m: 5000
+  seed: 0
+preprocess: data/high_altitude_run/preprocess
+models: data/models_clean_w1x
+split_table: /media/soumya/Windows-SSD/geoloc/gate2_from_map/hw1x/kit/split.parquet
+frames:
+  dev:
+    split: dev
+    count: 2000
+  all:
+    count: 2000
+altitude_bands_m:
+- 500
+- 1200
+truth_candidate_sigma: 8

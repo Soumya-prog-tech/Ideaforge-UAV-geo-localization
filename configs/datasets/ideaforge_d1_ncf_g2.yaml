@@ -1,0 +1,23 @@
+# ideaforge_d1 with P'(high)'s models and the d1 scenes preprocessed at P'(high)'s feature levels.
+# Everything is configs/datasets/ideaforge_d1.yaml except:
+# - preprocess: data/d1_high_run/preprocess = the d1 Cartosat scenes (data/reference-2) with the t8k_w8b levels (8, 16, 32, 64 m) and
+#   overviews [2, 4, 8, 16] (docs/analysis/geometry_selftest.md, commands step 2; symlink to /media/soumya/Windows-SSD/geoloc/d1_high/preprocess).
+#   The frozen mid-term d1 preprocess has 8 and 16 m only, and P'(high) uses coarse.levels_m [8, 16, 32, 64].
+# - models: data/models_ncf_gates_t8k = P'(high)'s models (fused Tungsten, gates_t8k gate + gate2; scripts/pprime_models.py) with the prebuilt
+#   TensorRT engines in its engines/ (docs/PPRIME.md section 4): the same files as the high-altitude runs, so no engine is rebuilt.
+# `name` stays ideaforge_d1 ON PURPOSE (bench compare requires equal dataset names); the experiment file tells the runs apart.
+name: ideaforge_d1
+
+dataset: data/d1
+metadata: data/d1/images/metadata.csv
+preprocess: data/d1_high_run/preprocess
+models: data/models_ncf_gates_t8k
+
+split_table: data/processed/ideaforge_meta.parquet
+frames:
+  dev: {split: dev, count: 377}
+  holdout: {split: test, count: 123, confirm: true}     # evaluation only: bench run refuses it without --confirm-holdout
+  all: {count: 500}
+
+altitude_bands_m: [300, 1000]          # low < 300 m <= mid < 1000 m <= high (metadata `alt`)
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

@@ -1,0 +1,18 @@
+name: bench-check
+# Checks on the benchmark's committed files (results/runs/*.csv, experiments/*.yaml). No GPU, no models, no Hugging Face token: see bench/sharing/ci_check.py.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # git_commit of every row must be found in the history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install pyyaml
+      - run: python -m bench.sharing.ci_check

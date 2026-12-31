@@ -1,0 +1,28 @@
+# ideaforge_high_ncf_g2 (P'(high)'s dataset, all 500 frames) with models data/models_clean_w1x (scripts/ops/swap_models_folder.py, SOURCE.txt in it):
+# the gates_t8k gates + DINOv2 of data/models_ncf_gates_t8k, with
+#   query_transform/all.npz = benzene-ir/latest_W_clean @ 329b5ebf (sha256 932a7744..., = Shrey's d1-trained clean Tungsten, docs/CLEAN_BASELINE.md)
+#   xoftr.ckpt + its 3 ONNX parts = benzene-ir/XOFTR_FineTunedonOrthoThermal @ 85e73eb8 (best.ckpt sha256 2c7492d7...; training data confirmed clean by the user 2026-11-29, not recorded here)
+# `name` stays ideaforge_high on purpose (bench compare with c837ad / 2b7207 needs equal dataset names).
+name: ideaforge_high
+
+# The kit folder from scripts/make_high_altitude_kit.py: images -> data/high_altitude/uav_images (symlink) and metadata.csv with a
+# FAKE prior: lat_sc, lon_sc = the truth moved by a seeded uniform draw in a 5 km disc (the organiser's file has lat_sc = the truth).
+dataset: data/high_altitude_kit
+metadata: data/high_altitude_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}       # bench refuses the metadata if a search centre equals the truth or lies farther than radius_m
+
+# The preprocess of all 7 patches, built with `bench config experiments/high_altitude.yaml` (docs/RUN_HIGH_ALTITUDE.md). It lives on
+# the Windows SSD (about 15-20 GB; 19 GB free on /): data/high_altitude_run/preprocess is a symlink to /media/soumya/Windows-SSD/geoloc/high_altitude/preprocess.
+preprocess: data/high_altitude_run/preprocess
+
+# The same models as d1 (the frozen mid-term models/: Thermal-UAV gate, DINOv2 + XoFTR ONNX, query transform).
+models: data/models_clean_w1x       # clean Tungsten + XoFTR OrthoThermal (see the header)
+
+# Frame sets. No held-out set for now (user decision 2026-11-24): every frame is split dev, all 500 are evaluated.
+split_table: data/processed/high_altitude_meta.parquet
+frames:
+  dev: {split: dev, count: 500}
+  all: {count: 500}
+
+altitude_bands_m: [500, 1200]          # low < 500 m <= mid < 1200 m <= high (the bands of configs/serve/r3.yaml): 178 / 172 / 150 frames
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

@@ -1,0 +1,17 @@
+# Thermal-UAV camera model (SCC-Loc dataset, DJI Matrice 4T thermal; geoloc/io/thermal_uav.py).
+# The metadata gives focal_len 12.0 mm, cam_size 9.83 mm and fov 35.4 deg for every frame.
+# 9.83 mm is the diagonal of a 640 x 512 sensor with 12 um pixels (7.68 x 6.14 mm), and
+# 2 * atan(7.68 / (2 * 12)) = 35.5 deg, so `fov` is the HORIZONTAL FOV (f ~ 2005 px at 1280 px).
+# The JPEGs are 1280 x 1024. They are not a plain 2x interpolation of the 640 x 512 sensor
+# (a 1280 -> 640 -> 1280 round trip loses ~5x more than it would for one), so the model uses the
+# JPEG size; whether the extra detail is real or sharpening/noise is still open.
+
+cameras:
+  M4T_IR:
+    width_px: 1280
+    height_px: 1024
+    model: pinhole
+    hfov_deg: 35.4             # metadata `fov` (constant over all 11,890 frames)
+    distortion: null           # not measured
+    calibrated: true
+    modality: IR

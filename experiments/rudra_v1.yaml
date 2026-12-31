@@ -1,0 +1,47 @@
+# rudra_v1 (2026-11-30): the final-config candidate = experiments/pprime_clean_w1x_v7.yaml (the Venn-Abers V7 answer gate alone) with the
+# three-way coarse re-rank of experiments/rerank3_w1x.yaml (geoloc/coarse/cfog_rerank.py, descriptor cfog+mind):
+#   fused = z_dino + alpha_cfog z_cfog + alpha_mind z_mind, z over each frame's pool (missing score -> 0).
+# Only three keys differ from pprime_clean_w1x_v7: coarse.rerank.descriptor (mind -> cfog+mind), coarse.rerank.mind.alpha (1.5 -> 2.0),
+# coarse.cfog.alpha (0.3). Only the gate keys differ from rerank3_w1x: gate2 + high_alt_min_conf -> V7 alone.
+#   alphas (0.3, 2.0): chosen by scripts/analysis/rerank3_sweep.py on 2000 synthetic Pokhran-map frames (see rerank3_w1x.yaml).
+#   V7: data/models_clean_w1x/gate_v7.joblib = the timing-free refit (gate_va/hw1x_notime, sha256 b438b60c..., 49 features, no wall-clock
+#   feature; fitted on the 2000 synthetic Pokhran-map frames of syn_hw1x; no real frame in its fit).
+# Evidence before any serve of this exact file (500 real Pokhran frames, RTX 4060 laptop; replay of the timing-free V7 on logged signals):
+#   rerank3_w1x run ce42e1 (cfog+mind 0.3 / 2.0) + V7: 4529 points, 489 answered, 0 wrong
+#     (< 500 m n 178: 1578; 500-1200 m n 172: 1623; >= 1200 m n 150: 1328)
+#   pprime_clean_w1x run 37a0eb (MIND alone 1.5) + V7 (= pprime_clean_w1x_v7): 4537 points, 489 answered, 0 wrong
+#     (< 500 m: 1584; 500-1200 m: 1623; >= 1200 m: 1330)
+#   re-rank top-1 481 vs 473 of 500; time per frame median 6.84 vs 5.54 s, p90 13.68 vs 9.35 s (ce42e1 vs 37a0eb).
+#   Chosen by the user on 2026-11-30 with these numbers in hand.
+# Served 2026-12-01 (run 3a2206, all 500 frames, RTX 4060 laptop): 4495 points, 486 answered, 0 wrong, within 1 sigma 79.4 %,
+#   score low / mid / high 0.884 / 0.938 / 0.872, re-rank top-1 95.6 %, median 7.91 s, p90 16.08 s (34 points below the ce42e1 replay).
+# Label: clean values + W_clean + XoFTR_OrthoThermal + f 0.985 (NOT CLEAN: Pokhran-fitted) + 3-way re-rank (alphas fitted on synthetic
+# Pokhran-map frames) + V7 (fitted on synthetic Pokhran-map frames). Frames: all 500.
+name: rudra_v1
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W (932a7744) + XoFTR OrthoThermal (2c7492d7) + timing-free V7; recorded as ideaforge_high
+frames: all
+changes:                            # = experiments/pprime_clean_w1x_v7.yaml with the re-rank of experiments/rerank3_w1x.yaml
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank (pprime_clean_w1x_v7: mind)
+  coarse.rerank.mind: {alpha: 2.0, radius: 1, sigma: 1.0}   # alpha_mind (pprime_clean_w1x_v7: 1.5)
+  coarse.cfog.alpha: 0.3                                    # alpha_cfog
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/GATE_VA.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib}
+  decide.min_candidates_checked: 1
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3

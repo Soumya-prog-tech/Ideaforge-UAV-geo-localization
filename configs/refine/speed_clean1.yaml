@@ -1,0 +1,9 @@
+# Training-speed measurement: 1 epoch on the clean train list (refine data v1, subset clean). val.jsonl records train_examples_per_s,
+# train_s and train_peak_gpu_gb.
+base: refiner_v1.yaml
+data:
+  subset: clean
+  val_n: 64
+train:
+  epochs: 1
+  ckpt_every_steps: 0

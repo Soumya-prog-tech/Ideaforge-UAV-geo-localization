@@ -1,0 +1,9 @@
+# First real run: 5 epochs on the clean train list (refine data v1, subset clean), refiner_v1 settings otherwise.
+# Validation every epoch on val_n 256 fixed val examples (single start + grid), per altitude band and per mix half (val.jsonl, val_rows/).
+base: refiner_v1.yaml
+data:
+  subset: clean
+train:
+  epochs: 5
+  lr_step_epochs: 4          # x 0.25 for the last epoch (refiner_v1: every 10 of 30)
+  keep_epoch_ckpts: true     # ep000.pt ... besides last.pt / best.pt

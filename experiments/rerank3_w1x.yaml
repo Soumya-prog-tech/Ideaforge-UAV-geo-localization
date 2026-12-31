@@ -1,0 +1,33 @@
+# rerank3_w1x (2026-11-30) = experiments/pprime_clean_w1x.yaml with the three-way coarse re-rank (geoloc/coarse/cfog_rerank.py, descriptor cfog+mind):
+#   fused = z_dino + alpha_cfog z_cfog + alpha_mind z_mind, z over each frame's pool (missing score -> 0).
+# alpha_cfog = coarse.cfog.alpha, alpha_mind = coarse.rerank.mind.alpha = (0.3, 2.0): CHOSEN by scripts/analysis/rerank3_sweep.py on the 2000
+# synthetic Pokhran-map frames (run logged at (0.3, 0.3), /media/soumya/Windows-SSD/geoloc/rerank3/sweep_a03_03): coarse top1 1921 / 2000 vs
+# 1898 for MIND alone (0, 1.5); out of fold better on 5 / 5 spatial groups. 2.0 is the grid's upper edge for alpha_mind. Rerank time
+# (laptop) median 1.22 s vs 0.71 s, >= 1200 m 3.39 s vs 1.54 s. Label: clean values + W_clean + XoFTR_OrthoThermal + f 0.985 (Pokhran-fitted) + 3-way rerank (alphas fitted on synthetic
+# Pokhran-map frames).
+name: rerank3_w1x
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W (932a7744) + XoFTR OrthoThermal (2c7492d7); recorded as ideaforge_high
+frames: all
+changes:                            # = experiments/pprime_clean_w1x.yaml + the last two keys
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind
+  coarse.rerank.mind: {alpha: 2.0, radius: 1, sigma: 1.0}   # alpha_mind, chosen on synthetic (logging run 0.3; pprime_clean_w1x: MIND alone at 1.5)
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  decide.gate2: {enabled: true}
+  decide.high_alt_min_conf: {above_m: 2000, min_conf: 0.2}
+  decide.min_candidates_checked: 1
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}
+  verify.xoftr.coarse_thr: 0.1
+  coarse.cfog.alpha: 0.3             # alpha_cfog, chosen on synthetic (= the logging value)

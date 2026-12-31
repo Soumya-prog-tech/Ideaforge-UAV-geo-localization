@@ -1,0 +1,7 @@
+# Extra packages for SpectraDINO-T training on Kaggle (torch, numpy, pandas come with the image).
+# Pinned to the versions the code was tested with locally (docs/SPECTRADINO_T.md).
+rasterio==1.4.4
+pyproj==3.7.2
+PyYAML==6.0.3
+opencv-python-headless==5.0.0.93
+huggingface-hub==2.3.0

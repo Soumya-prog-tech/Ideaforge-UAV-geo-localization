@@ -1,0 +1,155 @@
+\definecolor{cfRed}{RGB}{192,0,0}
+\definecolor{cfBlue}{RGB}{31,78,160}
+\definecolor{cfBlueBg}{RGB}{234,241,251}
+\definecolor{cfGrey}{RGB}{238,237,233}
+\definecolor{cfGreyD}{RGB}{110,110,110}
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  every node/.style={font=\sffamily\fontsize{6.4}{7.6}\selectfont},
+  pbox/.style={draw=cfBlue,fill=cfBlueBg,line width=0.5pt,minimum height=0.40cm,
+               minimum width=3.8cm,inner sep=1.2pt,align=center,
+               font=\ttfamily\fontsize{6.2}{7.4}\selectfont},
+  op/.style={draw=black,fill=white,rounded corners=1.5pt,minimum height=0.36cm,
+             minimum width=1.35cm,inner sep=1.2pt,align=center},
+  fit/.style={op,fill=cfBlueBg,draw=cfBlue},
+  flow/.style={-{Latex[length=1.5mm]},line width=0.7pt},
+  pflow/.style={-{Latex[length=1.5mm]},draw=cfBlue,dashed,line width=0.6pt},
+  grey/.style={text=cfGreyD,align=left}]
+
+\useasboundingbox (0,0.2) rectangle (18,6.97);
+% ---------------------------------------------------------------- frames + headers
+\def\pw{4.2}
+\foreach \x in {0,4.6,9.2}{
+  \draw[black!25,line width=0.5pt] (\x,0.95) rectangle (\x+\pw,6.95);
+  \draw[black!25,line width=0.5pt] (\x,3.0) -- (\x+\pw,3.0);
+}
+\draw[cfRed,line width=1.2pt] (13.8,0.95) rectangle (18.0,6.95);
+\draw[cfRed,line width=0.7pt] (13.8,3.0) -- (18.0,3.0);
+\foreach \x/\n/\t/\c in {0/1/Map Store/black,4.6/2/Query Canvas/black,9.2/3/Query Alignment/black,13.8/4/Search \& Re-rank/cfRed}{
+  \fill[\c] (\x,6.42) rectangle (\x+\pw,6.95);
+  \draw[white,line width=0.8pt] (\x+0.5,6.42) -- (\x+0.5,6.95);
+  \node[text=white,font=\sffamily\bfseries\small] at (\x+0.25,6.685) {\n};
+  \node[text=white,font=\sffamily\bfseries\small,anchor=west] at (\x+0.6,6.685) {\t};
+}
+\foreach \x in {4.4,9.0,13.6}{\fill[black] (\x-0.1,6.83) -- (\x+0.1,6.685) -- (\x-0.1,6.54) -- cycle;}
+
+% ---------------------------------------------------------------- 1  Map store
+\begin{scope}
+  \clip (0.3,4.65) rectangle (1.3,5.65);
+  \fill[cfGrey] (0.3,4.65) rectangle (1.3,5.65);
+  \foreach \k in {-1.0,-0.85,...,1.0}{
+    \draw[black!35,line width=0.3pt] (0.3+\k,4.65) -- (1.3+\k,5.65);
+    \draw[black!35,line width=0.3pt] (1.3-\k,4.65) -- (0.3-\k,5.65);}
+\end{scope}
+\draw[black!60,line width=0.5pt] (0.3,4.65) rectangle (1.3,5.65);
+\node at (0.8,4.42) {satellite map};
+\node[text=cfGreyD] at (0.8,4.18) {RGB / PAN};
+\draw[flow] (1.4,5.15) -- (2.3,5.15);
+\node[anchor=south] at (1.85,5.18) {DINOv2};
+\node[anchor=north,align=center] at (1.85,5.12) {+ registers\\frozen};
+\foreach \ox/\oy/\s/\nn in {2.45/4.65/1.0/6,3.55/4.65/0.55/3}{
+  \fill[white] (\ox,\oy) rectangle (\ox+\s,\oy+\s);
+  \foreach \t in {1,...,\nn}{
+    \pgfmathsetmacro{\d}{\s*\t/(\nn+1)}
+    \draw[black!30,line width=0.25pt] (\ox+\d,\oy) -- (\ox+\d,\oy+\s);
+    \draw[black!30,line width=0.25pt] (\ox,\oy+\d) -- (\ox+\s,\oy+\d);}
+  \draw[black,line width=0.6pt] (\ox,\oy) rectangle (\ox+\s,\oy+\s);
+}
+\node at (2.95,4.42) {8\,m};
+\node at (3.825,4.42) {16\,m};
+\node[text=cfGreyD] at (3.4,4.18) {cell levels $\ell$};
+\node[grey,anchor=west] at (0.25,3.5) {Offline, once per map, in the\\preprocessing step; memory-mapped.};
+\node[pbox] (p11) at (2.1,2.6) {1 patch = 1 cell};
+\node[pbox] (p12) at (2.1,2.05) {37$\times$37 tiles, Hann blend};
+\node[pbox] (p13) at (2.1,1.5) {PCA 384$\to$128, L2, fp16};
+
+% ---------------------------------------------------------------- 2  Query canvas
+\fill[black!72] (4.85,4.75) rectangle (5.65,5.55);
+\draw[black!45,line width=0.4pt] (4.85,5.0) -- (5.65,5.25) (4.85,5.3) -- (5.65,5.45);
+\draw[black!20,line width=0.9pt] (4.92,4.82) .. controls (5.2,5.1) .. (5.58,5.45);
+\node at (5.25,4.42) {rectified frame};
+\draw[flow] (5.75,5.15) -- (6.3,5.15);
+\foreach \a/\g in {-8/90,-4/82,0/72,4/82,8/90}{
+  \begin{scope}[shift={(6.95,5.15)},rotate=\a]
+    \draw[black!55,fill=black!\g!white,line width=0.35pt] (-0.4,-0.4) rectangle (0.4,0.4);
+  \end{scope}}
+\begin{scope}[shift={(6.95,5.15)}]
+  \fill[black!70] (-0.24,-0.19) rectangle (0.24,0.19);
+  \draw[black!15,line width=0.7pt] (-0.19,-0.14) .. controls (0,0) .. (0.19,0.15);
+\end{scope}
+\begin{scope}[shift={(8.15,5.15)}]
+  \draw[black,fill=white,line width=0.5pt] (-0.4,-0.4) rectangle (0.4,0.4);
+  \fill[black!8] (-0.24,-0.19) rectangle (0.24,0.19);
+  \draw[black,line width=0.7pt] (-0.19,-0.14) .. controls (0,0) .. (0.19,0.15);
+\end{scope}
+\node at (6.95,4.42) {5 rotations};
+\node at (8.15,4.42) {+ inverted};
+\node[text=cfGreyD] at (7.55,4.18) {$n{\times}n$ canvases};
+\node[grey,anchor=west] at (4.85,3.5) {Per frame. Rescaled with $h$; empty\\corners filled by push-pull.};
+\node[pbox] (p21) at (6.7,2.6) {$h\to\ell$ ($\approx$48 cells across)};
+\node[pbox] (p22) at (6.7,2.05) {$\psi$, $\psi\pm2^\circ$, $\psi\pm4^\circ$};
+\node[pbox] (p23) at (6.7,1.5) {10 canvases $\to$ DINOv2};
+
+% ---------------------------------------------------------------- 3  Query alignment
+\node[op] (t)  at (10.05,6.0) {384-d tokens};
+\node[fit] (w) at (10.05,5.4) {$W_{\mathrm{syn}}$};
+\node[op] (pc) at (10.05,4.8) {PCA$_M$};
+\node[op] (ce) at (10.05,4.2) {self-centre};
+\node[fit] (co) at (10.05,3.6) {CORAL};
+\draw[flow] (t)--(w); \draw[flow] (w)--(pc); \draw[flow] (pc)--(ce); \draw[flow] (ce)--(co);
+\node[anchor=west] at (10.85,5.4) {learned, on raw tokens};
+\node[anchor=west] at (10.85,4.8) {map's basis, 384$\to$128};
+\node[anchor=west] at (10.85,4.2) {removes thermal ``tint''};
+\node[anchor=west] at (10.85,3.6) {covariance $\to$ map's};
+\node[pbox] (p31) at (11.3,2.6) {$W_{\mathrm{syn}}$: synthetic views};
+\node[pbox] (p32) at (11.3,2.05) {$\mu_M$, $\Sigma_M$ from the map};
+\node[pbox] (p33) at (11.3,1.5) {CORAL shrink 0.1};
+
+% ---------------------------------------------------------------- 4  Search & re-rank
+\fill[cfGrey] (14.05,4.25) rectangle (15.55,5.75);
+\foreach \t in {1,...,5}{
+  \draw[white,line width=0.3pt] (14.05+\t*0.25,4.25) -- (14.05+\t*0.25,5.75);
+  \draw[white,line width=0.3pt] (14.05,4.25+\t*0.25) -- (15.55,4.25+\t*0.25);}
+\foreach \px/\py/\r/\o in {14.4/5.45/0.11/35,15.3/4.5/0.11/35,14.4/4.55/0.09/28,15.3/5.45/0.09/28}{\fill[cfRed!\o] (\px,\py) circle (\r);}
+\fill[cfRed!25] (14.85,5.0) circle (0.28);
+\fill[cfRed!60] (14.85,5.0) circle (0.16);
+\fill[cfRed] (14.85,5.0) circle (0.065);
+\draw[black!60,line width=0.5pt] (14.05,4.25) rectangle (15.55,5.75);
+\node at (14.8,4.02) {score map $S(\mathbf p)$};
+\node[op] (nms) at (16.85,5.75) {NMS, top 50};
+\node[op] (cf)  at (16.85,5.0) {CFOG re-rank};
+\node[op,draw=cfRed,line width=0.9pt,font=\sffamily\bfseries\fontsize{6.4}{7.6}\selectfont] (top) at (16.85,4.25) {top 10};
+\draw[flow] (15.6,5.0) -- (15.85,5.0) |- (nms.west);
+\draw[flow] (nms)--(cf); \draw[flow] (cf)--(top);
+\draw[flow,cfRed] (top.south) -- (16.85,3.75);
+\node[text=cfRed] at (16.85,3.6) {to verification};
+\node[grey,anchor=west] at (13.95,3.4) {Max over\\rotations, polarities.};
+\node[pbox] (p41) at (15.9,2.6) {5\,km disc (PAN) / map (RGB)};
+\node[pbox] (p42) at (15.9,2.05) {masked mean cosine, FFT};
+\node[pbox] (p43) at (15.9,1.5) {$z_{\mathrm{DINO}}+2z_{\mathrm{CFOG}}$, grey map};
+
+% ---------------------------------------------------------------- parameter flow
+\draw[pflow] (p21.west) -- (p11.east);
+\draw[pflow] (p13.east) -- (4.4,1.5) -- (4.4,1.12) -- (9.0,1.12) -- (9.0,4.8) -- (pc.west);
+\draw[pflow] (9.0,2.05) -- (p32.west);
+
+% ---------------------------------------------------------------- legend
+\fill[black] (0.2,0.52) -- (0.4,0.4) -- (0.2,0.28) -- cycle;
+\node[anchor=west] at (0.5,0.4) {stage / feature flow};
+\draw[pflow] (2.75,0.4) -- (3.35,0.4);
+\node[anchor=west] at (3.4,0.4) {parameter flow};
+\draw[draw=cfBlue,fill=cfBlueBg] (5.2,0.3) rectangle (5.5,0.5);
+\node[anchor=west] at (5.55,0.4) {fitted or learned};
+\draw[cfRed,line width=1pt] (7.6,0.3) rectangle (7.9,0.5);
+\node[anchor=west] at (7.95,0.4) {output to verification (Sec.~\ref{sec:arch-verify})};
+\end{tikzpicture}
+\caption{Coarse search. (1)~The map is encoded once into 128-d cell features
+at 8 and 16\,m, plus a 1.2\,m grey map; its PCA basis and statistics
+parametrise the query alignment (dashed). (2)~Each rectified frame becomes ten query canvases (five rotations, two
+polarities). (3)~The query tokens are aligned to the map's feature space.
+(4)~The masked mean cosine $S(\mathbf p)$ is computed by FFT for every
+placement in the search region; NMS keeps 50 peaks, CFOG re-ranks them and the
+top 10 go to verification.}
+\label{fig:coarse-pipeline}
+\end{figure*}

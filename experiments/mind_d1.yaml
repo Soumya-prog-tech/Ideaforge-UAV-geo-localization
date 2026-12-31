@@ -1,0 +1,7 @@
+name: mind_d1
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_d1                # (a) MIND instead of CFOG in the re-rank (docs/analysis/mind_rerank.md); baselines ecb016 / 75f215 (final)
+frames: all
+changes:                            # experiments/final.yaml +
+  coarse.rerank.descriptor: mind
+  coarse.rerank.mind: {alpha: 3.0, radius: 1, sigma: 1.0}

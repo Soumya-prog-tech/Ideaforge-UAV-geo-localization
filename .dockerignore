@@ -1,0 +1,4 @@
+# Never copy secrets into an image: a submission image must not contain a service-account key.
+# Add other exclusions with the first Dockerfile.
+credentials/
+**/google_sheets_credentials*.json

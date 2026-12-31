@@ -1,0 +1,25 @@
+# The 378 Pokhran DEV frames (the locked 122 test frames are not in it) with main's rudra models folder data/models_clean_w1x.
+# data/high_altitude_kit must be the 378-frame dev kit with its split table (split dev), NOT the 500-frame kit of ideaforge_high_clean_w1x.
+name: pp_dev_main_w1x
+
+# The kit folder from scripts/make_high_altitude_kit.py: images -> data/high_altitude/uav_images (symlink) and metadata.csv with a
+# FAKE prior: lat_sc, lon_sc = the truth moved by a seeded uniform draw in a 5 km disc (the organiser's file has lat_sc = the truth).
+dataset: data/high_altitude_kit
+metadata: data/high_altitude_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}       # bench refuses the metadata if a search centre equals the truth or lies farther than radius_m
+
+# The preprocess of all 7 patches, built with `bench config experiments/high_altitude.yaml` (docs/RUN_HIGH_ALTITUDE.md). It lives on
+# the Windows SSD (about 15-20 GB; 19 GB free on /): data/high_altitude_run/preprocess is a symlink to /media/soumya/Windows-SSD/geoloc/high_altitude/preprocess.
+preprocess: data/high_altitude_run/preprocess
+
+# The same models as d1 (the frozen mid-term models/: Thermal-UAV gate, DINOv2 + XoFTR ONNX, query transform).
+models: data/models_clean_w1x    # main's rudra_v1 models: clean Tungsten + XoFTR OrthoThermal + V7 (see data/models_clean_w1x/SOURCE_LOCAL.txt)
+
+# Frame sets. No held-out set for now (user decision 2026-11-24): every frame is split dev, all 500 are evaluated.
+split_table: data/processed/high_altitude_meta.parquet
+frames:
+  dev: {split: dev, count: 378}
+  all: {count: 378}
+
+altitude_bands_m: [500, 1200]          # low < 500 m <= mid < 1200 m <= high (the bands of configs/serve/r3.yaml): 178 / 172 / 150 frames
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

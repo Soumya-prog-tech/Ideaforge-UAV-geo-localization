@@ -1,0 +1,20 @@
+# UAV-VisLoc splits (Stage 0.5 decisions; evidence in docs/DATASET_UAV_VISLOC.md).
+# Split by REGION GROUP, never by image: neighbouring/overlapping sites share a group so no
+# ground is seen in both dev and test (08 and 09 overlap; 01/02 and 03/04 are neighbours).
+
+dropped_sites: ["07"]          # map is a 50 m strip, no attitude, 30 images
+
+region_groups:
+  "01+02": ["01", "02"]        # Changjiang: river, towns, lots of open water
+  "03+04": ["03", "04"]        # Taizhou: flat, hazy farmland and suburbs
+  "05":    ["05"]              # Yunnan: hilly; camera B (uncalibrated)
+  "06":    ["06"]              # Zhuxi: hilly villages and fields
+  "10":    ["10"]              # Huailai: farmland; camera B (uncalibrated)
+  "08+09": ["08", "09"]        # Huzhou: lake, forest, farmland (maps overlap)
+  "11":    ["11"]              # Shandan: arid, highest flight (~780 m AGL)
+
+# Locked test set: touch only for final reports. Everything else is development.
+test_groups: ["03+04", "11"]
+
+# Extra report: maps big enough for the full 5 km prior protocol.
+large_map_groups: ["03+04", "08+09", "11"]

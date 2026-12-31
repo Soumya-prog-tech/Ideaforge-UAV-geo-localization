@@ -1,0 +1,23 @@
+# UAV-VisLoc camera models (Stage 0.5 decisions; evidence in docs/DATASET_UAV_VISLOC.md).
+# The dataset publishes no intrinsics. Camera A's HFOV was measured by guided SIFT matching
+# against the map (16 confident matches, sites 03/04/11). Focal length is derived in code:
+#   f = width_px / (2 * tan(HFOV / 2))  ->  ~4030 px for camera A.
+# All cameras: nadir pinhole, no distortion. Keep the pipeline's scale search regardless.
+
+cameras:
+  A:
+    width_px: 3976
+    height_px: 2652
+    model: pinhole
+    hfov_deg: 52.5             # measured, IQR 51.8-53.3
+    distortion: null           # not measured; straight roads look straight
+    calibrated: true
+    sites: ["01", "02", "03", "04", "06", "08", "09", "11"]
+  B:
+    width_px: 3000
+    height_px: 2000
+    model: pinhole
+    hfov_deg: null             # UNCALIBRATED: SIFT failed at 35-85°. Excluded from evaluation
+    distortion: null           #   until calibrated in a later stage. Footprint/GSD are NaN.
+    calibrated: false
+    sites: ["05", "07", "10"]  # 07 is dropped anyway

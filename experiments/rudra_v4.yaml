@@ -1,0 +1,48 @@
+# rudra_v4 (2026-12-02): rudra_v3 with four changes: CFOG and MIND weights 1.0 / 1.0 (rudra_v3: 0.5 / 2.0), zero-mean NCC for both re-rank
+#   scores (coarse.rerank.score: zncc), and the GLO-30 DEM heights in the PnP solves only (geometry.height dem_agl, geometry.dem_scope pnp).
+#   The decision layer (V7 + require_verified + on_load_error), render match in verify and f 0.985 are unchanged.
+# Measured on the 378 Pokhran dev frames (dataset pp_dev_main_w1x), laptop RTX 5050 TensorRT, no per-frame deadline, same machine:
+#   rudra_v4 (local run name abl_alpha_1_1_zncc_both_dem, bench row on branch exp/rudra-v3-ablation)  93.54 (3536 points), 372 answered, 0 wrong
+#   rudra_v3                                                                                          90.85 (3434), 371, 0    +2.70 [+1.48, +4.02]
+#   the same without the DEM (abl_alpha_1_1_zncc_both)                                                91.27 (3450), 373, 0    the DEM: +2.28 [+0.95, +3.60]
+#   Weights 1 / 1 and NCC vs cosine are each within noise; the DEM is the clear gain (below 2000 m; none above). Per-altitude and all runs:
+#   docs/analysis/rerank_ablation_rudra_v3.md.
+# The DEM needs the frame's alt_takeoff_pt_dem (metadata column; 191 m on all dev frames) or geometry.takeoff_height_m, and the GLO-30 tiles of
+#   the map area (public). The raster of the runs had the grid scripts/ops/prepare_dem_pokhran.py writes; it was named pokhran_dem_utm.tif locally.
+# These runs used the HF V7 gate 839c17ef as a stand-in, NOT the timing-free V7 b438b60c this config names: not yet replayed with it.
+# Label: fitted on evaluation frames (f 0.985 was refit on Pokhran frames; this setup was picked from dev results).
+# Latest build, NOT the final configuration. No bench row under this name yet (experiments/planned.txt).
+name: rudra_v4
+owner: Shrey
+dataset: pp_dev_main_w1x
+frames: all
+changes:                            # = experiments/rudra_v1_safe.yaml with the two re-rank keys marked NEW
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank (pprime_clean_w1x_v7: mind)
+  coarse.rerank.mind: {alpha: 1.0, radius: 1, sigma: 1.0}   # NEW alpha_mind 1.0 (rudra_v3: 2.0)
+  coarse.cfog.alpha: 1.0                                    # NEW alpha_cfog 1.0 (rudra_v3: 0.5)
+  coarse.rerank.score: zncc                                 # NEW zero-mean NCC for BOTH CFOG and MIND (rudra_v3: CFOG only)
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/RUDRA_PIPELINE.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib, on_load_error: base_gate}   # from rudra_v1_safe: on_load_error
+  decide.min_candidates_checked: 1
+  decide.require_verified: true      # from rudra_v1_safe
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3
+  # NEW the GLO-30 DEM heights in the PnP solves only (PR #62 / #63; as in experiments/rudra_v2_dem.yaml)
+  geometry.height: dem_agl
+  geometry.dem: data/processed/dem/pokhran_glo30_utm.tif    # Copernicus GLO-30 N26 + N27 E071, 30 m, map CRS: scripts/ops/prepare_dem_pokhran.py
+  geometry.dem_scope: pnp

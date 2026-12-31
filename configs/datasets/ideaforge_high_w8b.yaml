@@ -1,0 +1,30 @@
+# ideaforge_high with the t8k fine-tuned query transform w8B (branch exp/t8k-w8b-gate2). Everything is configs/datasets/ideaforge_high.yaml
+# except `models`: data/models_t8k_w8b is the restored mid-term models folder (symlinks) with query_transform/all.npz = w8B
+# (data/models_t8k_w8b/SOURCE.txt). geoloc/serve/server.py always reads <models>/query_transform, so a different Tungsten needs a different models folder.
+# `name` stays ideaforge_high ON PURPOSE: the run is then recorded and compared as the same dataset (bench compare requires equal dataset names).
+# The experiment file name (experiments/t8k_w8b.yaml) is what tells the runs apart.
+# The high-altitude set (data/high_altitude: 500 thermal frames 100-2017 m, 7 Cartosat-3 PAN patches) for bench/.
+# Read by bench/core/experiment.py only. Paths are relative to the repository root. Plan: docs/HIGH_ALTITUDE_PLAN.md.
+name: ideaforge_high
+
+# The kit folder from scripts/make_high_altitude_kit.py: images -> data/high_altitude/uav_images (symlink) and metadata.csv with a
+# FAKE prior: lat_sc, lon_sc = the truth moved by a seeded uniform draw in a 5 km disc (the organiser's file has lat_sc = the truth).
+dataset: data/high_altitude_kit
+metadata: data/high_altitude_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}       # bench refuses the metadata if a search centre equals the truth or lies farther than radius_m
+
+# The preprocess of all 7 patches, built with `bench config experiments/high_altitude.yaml` (docs/RUN_HIGH_ALTITUDE.md). It lives on
+# the Windows SSD (about 15-20 GB; 19 GB free on /): data/high_altitude_run/preprocess is a symlink to /media/soumya/Windows-SSD/geoloc/high_altitude/preprocess.
+preprocess: data/high_altitude_run/preprocess
+
+# The same models as d1 (the frozen mid-term models/: Thermal-UAV gate, DINOv2 + XoFTR ONNX, query transform).
+models: data/models_t8k_w8b
+
+# Frame sets. No held-out set for now (user decision 2026-11-24): every frame is split dev, all 500 are evaluated.
+split_table: data/processed/high_altitude_meta.parquet
+frames:
+  dev: {split: dev, count: 500}
+  all: {count: 500}
+
+altitude_bands_m: [500, 1200]          # low < 500 m <= mid < 1200 m <= high (the bands of configs/serve/r3.yaml): 178 / 172 / 150 frames
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

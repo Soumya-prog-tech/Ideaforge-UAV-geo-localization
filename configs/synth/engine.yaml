@@ -1,0 +1,30 @@
+# Synthetic thermal <-> PAN pair engine (geoloc/synth/engine.py, scripts/synth_engine.py, docs/analysis/synth_engine.md).
+# Paths are relative to the repository root. Output shards go to the Windows SSD (the root disk has ~13 GB free).
+defaults:
+  seed: 0
+  block_m: 1000            # geographic split: 1 km UTM blocks of the image-centre ground point
+  fracs: [0.8, 0.1, 0.1]   # train / val / test (blocks near real held-out frames are test first)
+  alt_m: [100, 3000]       # log-uniform AGL above the DEM under the camera
+  prior_radius_m: 5000     # the search area: a prior uniform in this disc around the truth, + the footprint
+  search_px: 1024          # longer side of the stored search crop (its GSD = max(map GSD, side / search_px))
+  supersample: 2           # render at 2x, area-downsample (the generator runs on the 640 x 512 view)
+  min_valid: 0.98
+  day_p: 0.6               # generator condition day, else night
+  attitude_jitter_deg: [0.5, 0.5, 5.0]
+  generator: r7             # r7 (per sample) | thermal_map (maps.<map>.thermal_map raster through the same rays) | none
+  thermal_map_condition: day   # the thermal raster's style (recorded per sample); set from its metadata / uploader notes
+  generator_weights: data/models_lwir_gen/rgb2lwir_r7_fp32.pt   # MAOW-ir/pseudo-rgb-lwir-generator @ f0ffa9af (private; existing HF login)
+maps:
+  high:                    # Pokhran: the 7-patch PAN serve map of ideaforge_high (1.2 m level), UTM 42N
+    map_dir: data/high_altitude_run/preprocess/map
+    dem_utm: /media/soumya/Windows-SSD/geoloc/synth/dem/synth_high_dem_utm.tif
+    dem_tiles: [data/processed/dem/Copernicus_DSM_COG_10_N26_00_E071_00_DEM.tif, data/processed/dem/Copernicus_DSM_COG_10_N27_00_E071_00_DEM.tif]
+    epsg: 32642
+    real_set: high
+  d1:                      # the 2-scene Cartosat PAN serve map of ideaforge_d1 (1.2 m level), UTM 43N
+    map_dir: data/d1_pan/map      # copy (sha256-checked, 2026-11-27) of ../artifacts/serve_worktree_leftovers/submission/runs/pan_final/preprocess/map; data/d1_pan -> SSD
+    dem_utm: /media/soumya/Windows-SSD/geoloc/synth/dem/synth_d1_dem_utm.tif
+    dem_tiles: [data/dem/Copernicus_DSM_COG_10_N19_00_E073_00_DEM.tif, data/processed/dem/Copernicus_DSM_COG_10_N19_00_E072_00_DEM.tif,
+                data/processed/dem/Copernicus_DSM_COG_10_N18_00_E072_00_DEM.tif, data/processed/dem/Copernicus_DSM_COG_10_N18_00_E073_00_DEM.tif]
+    epsg: 32643
+    real_set: d1

@@ -1,0 +1,8 @@
+name: t8k_w8b
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_w8b         # = ideaforge_high with models: data/models_t8k_w8b (query transform w8B); the run records dataset ideaforge_high
+frames: all
+changes:                            # exactly experiments/high_altitude.yaml
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]

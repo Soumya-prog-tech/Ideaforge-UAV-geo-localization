@@ -1,0 +1,24 @@
+# ideaforge d1 thermal camera (geoloc/io/ideaforge.py). 320 x 256, 16-bit raw counts.
+# The metadata (data/d1/images/metadata.csv) gives the same intrinsics for every frame:
+#   fx 200.275, fy 200.204, cx 158.884, cy 131.686 (OpenCV pixel centres) and Brown distortion
+#   k1 -0.2570, k2 0.0483, k3 0, p1 0.00012, p2 0.00147 (strong barrel distortion).
+# `prepare-images` removes the distortion and re-centres the principal point on the image centre with
+# the focal length f = (fx + fy) / 2 = 200.2396 px, so the PREPARED images are an ideal pinhole camera
+# and the pipeline's HFOV model is exact: hfov = 2 atan(160 / f) = 77.2527 deg. This entry describes the
+# prepared images; `raw` keeps what the metadata says (used only by prepare-images).
+
+cameras:
+  IDEAFORGE_IR:
+    width_px: 320
+    height_px: 256
+    model: pinhole
+    hfov_deg: 77.2527
+    distortion: null             # removed in the prepared images (raw: below)
+    calibrated: true
+    modality: IR
+    raw:
+      fx: 200.2749481
+      fy: 200.2043304
+      cx: 158.8835449
+      cy: 131.6855774
+      dist: {k1: -0.256979108, k2: 0.048323553, k3: 0.0, p1: 0.00012196, p2: 0.001473685}

@@ -1,0 +1,15 @@
+# Strings that must not appear in anything submitted (code, comments, logs, file names, model metadata, docker history/inspect).
+# Case-insensitive. Prefix `word:` = whole word only, `re:` = regular expression, otherwise a literal substring.
+# This file stays in the repo (scripts/) and is never copied into the submission. It holds the shared terms only.
+# Personal names, user names, roll numbers and the Hugging Face org of the checkpoint go into scripts/submission_denylist.local.txt (git-ignored,
+# same format, one term per line); build_submission.py loads it when present and `build --final` refuses to run without it.
+iitk
+kanpur
+aerialrobotics
+aerial robotics
+aerial-robotics
+interiit
+inter-iit
+word:IIT
+/home/
+re: [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]

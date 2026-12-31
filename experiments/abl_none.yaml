@@ -1,0 +1,28 @@
+# LOCAL (2026-12-01): ablation of the rudra_v3 re-rank: no re-rank (neither CFOG nor MIND): DINOv2 order; everything else as ours_v1_dev (= rudra_v3)
+name: abl_none
+owner: Shrey
+dataset: pp_dev_main_w1x
+frames: all
+changes:                            # = experiments/rudra_v1.yaml + the two keys marked NEW
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.cfog.enabled: false
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/RUDRA_PIPELINE.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib, on_load_error: base_gate}   # NEW: on_load_error
+  decide.min_candidates_checked: 1
+  decide.require_verified: true      # NEW
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3

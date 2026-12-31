@@ -1,0 +1,90 @@
+% =====================================================================
+% Full pipeline flowchart (editable TikZ).  Put it right after \twocolumn
+% at the start of Section 1, or wherever it should float:  \input{pipeline_full_fig}
+% Needs in the preamble:  \usepackage{tikz}  (tcolorbox[most] already loads it)
+%   \usetikzlibrary{arrows.meta,fit,backgrounds,calc,shapes.geometric}
+% Edit text inside the {...} of each \node; positions are in cm (x: 0..18).
+% =====================================================================
+\definecolor{pfTrain}{RGB}{233,244,236}  \definecolor{pfTrainD}{RGB}{34,120,60}
+\definecolor{pfServe}{RGB}{252,237,236}  \definecolor{pfServeD}{RGB}{192,0,0}
+\definecolor{pfPre}{RGB}{234,241,251}    \definecolor{pfPreD}{RGB}{31,78,160}
+\definecolor{pfGrey}{RGB}{105,105,105}
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  every node/.style={font=\sffamily\fontsize{6.4}{7.6}\selectfont},
+  box/.style={draw=black,fill=white,rounded corners=2pt,line width=0.5pt,align=center,inner sep=2pt,
+              text width=2.2cm,minimum height=1.0cm},
+  data/.style={draw=black!45,fill=black!4,align=center,inner sep=2pt,text width=1.85cm,minimum height=1.05cm},
+  art/.style={box,draw=pfTrainD,line width=0.7pt},
+  key/.style={box,draw=pfServeD,line width=1.0pt},
+  flow/.style={-{Latex[length=1.6mm]},line width=0.7pt},
+  use/.style={-{Latex[length=1.5mm]},dashed,line width=0.6pt},
+  tm/.style={text=pfGrey,font=\sffamily\fontsize{5.9}{6.8}\selectfont},
+  lane/.style={font=\sffamily\bfseries\fontsize{6.9}{8}\selectfont,anchor=north west}]
+
+% ------------------------------------------------------------- lane backgrounds
+\fill[pfTrain,rounded corners=3pt] (0,5.95) rectangle (18,9.0);
+\fill[pfServe,rounded corners=3pt] (0,3.0) rectangle (18,5.75);
+\fill[pfPre,rounded corners=3pt]   (0,0.0) rectangle (18,2.8);
+
+% ------------------------------------------------------------- A  training
+\node[data] (pairs) at (1.1,8.0) {paired RGB/LWIR\\data (Thermal-UAV,\\CART, IR-500K)};
+\node[box]  (gen)   at (3.8,8.0) {\textbf{Pseudo-LWIR\\generator}\\U-Net + DINOv2-B\\(Sec.~\ref{sec:lwir-gen})};
+\node[box]  (crop)  at (9.0,8.0) {\textbf{Cropper}\\competition camera;\\registered pairs, made\\soft like real frames};
+\node[data] (sat)   at (6.4,8.0) {satellite maps\\(UAV-VisLoc,\\Cartosat pan)};
+\node[art]  (wfit)  at (6.4,6.6) {\textbf{Fit $W_{\mathrm{syn}}$}\\$384{\times}384$, placement\\cross-entropy};
+\node[art]  (xft)   at (11.6,6.6) {\textbf{Fine-tune XoFTR}\\synthetic pairs, ${\pm}8^\circ$,\\polarity inversion};
+\node[data] (tu)    at (14.2,8.0) {Thermal-UAV\\2,765 frames run\\with serve settings};
+\node[art]  (gfit)  at (16.8,6.6) {\textbf{Train the gate}\\boosted trees +\\isotonic calibration};
+\draw[flow] (pairs)--(gen);
+\draw[flow] (gen)--(sat);
+\draw[flow] (sat)--(crop);
+\draw[flow] (crop.south) -- ++(0,-0.18) -| (wfit.north);
+\draw[flow] (crop.south) -- ++(0,-0.18) -| (xft.north);
+\draw[flow] (tu.south) -- ++(0,-0.18) -| (gfit.north);
+
+% ------------------------------------------------------------- B  serve
+\node[data] (frame) at (1.1,4.15) {16-bit LWIR\\frame + metadata\\(AGL, attitude)};
+\node[box]  (norm)  at (3.8,4.15) {\textbf{1 Normalise}\\undistort, stretch,\\rectify north-up\\(Sec.~\ref{sec:uav_norm})};
+\node[box]  (coarse)at (6.4,4.15) {\textbf{2 Coarse search}\\$W$ + CORAL, FFT over\\the 5\,km prior disc\\(Sec.~\ref{sec:coarse})};
+\node[box]  (cfog)  at (9.0,4.15) {\textbf{3 CFOG re-rank}\\top 50 $\to$ top 10};
+\node[box]  (ver)   at (11.6,4.15) {\textbf{4 Verify}\\XoFTR in TensorRT,\\early exit, 29\,s budget\\(Sec.~\ref{sec:arch-verify})};
+\node[box]  (pnp)   at (14.2,4.15) {\textbf{5 Pose}\\PnP camera position,\\similarity fallback};
+\node[key]  (gate)  at (16.8,4.15) {\textbf{6 Gate}\\answer iff $E[\text{pts}]{>}0$\\\texttt{RESULT,\dots,match}\\or \texttt{no\_match}};
+\draw[flow] (frame)--(norm); \draw[flow] (norm)--(coarse); \draw[flow] (coarse)--(cfog);
+\draw[flow] (cfog)--(ver); \draw[flow] (ver)--(pnp); \draw[flow] (pnp)--(gate);
+\node[tm] at (4.2,3.22) {0.01\,s}; \node[tm] at (6.95,3.22) {1.9\,s}; \node[tm] at (9.45,3.22) {0.6\,s};
+\node[tm] at (12.45,3.22) {0.2\,s, p90 1.0\,s}; \node[tm] at (17.2,3.22) {$<$0.1\,s};
+
+% ------------------------------------------------------------- C  preprocess
+\node[data] (map)   at (1.1,1.45) {released map:\\any number of\\GeoTIFF patches};
+\node[box]  (mos)   at (3.8,1.45) {\textbf{Mosaic}\\UTM 0.3\,m; stretch\\per patch; largest\\area wins overlaps};
+\node[box]  (grid)  at (6.4,1.45) {\textbf{DINOv2 grid}\\8 and 16\,m cells,\\PCA 384$\to$128, fp16};
+\node[box]  (stats) at (9.0,1.45) {\textbf{Map statistics}\\CORAL mean and\\covariance};
+\node[box]  (vmap)  at (11.6,1.45) {\textbf{Verification map}\\1.2\,m/px grey};
+\node[data] (pp)    at (14.2,1.45) {\texttt{preprocess/}\\memory-mapped\\at serve time};
+\draw[flow] (map)--(mos); \draw[flow] (mos)--(grid); \draw[flow] (grid)--(stats); \draw[flow] (stats)--(vmap); \draw[flow] (vmap)--(pp);
+
+% ------------------------------------------------------------- what each serve stage reads
+\draw[use,draw=pfTrainD] (wfit.south) -- (coarse.north);
+\draw[use,draw=pfTrainD] (xft.south) -- (ver.north);
+\draw[use,draw=pfTrainD] (gfit.south) -- (gate.north);
+\draw[use,draw=pfPreD] (grid.north) -- (coarse.south);
+\draw[use,draw=pfPreD] (stats.north west) -- (coarse.south east);
+\draw[use,draw=pfPreD] (vmap.north west) -- (cfog.south east);
+\draw[use,draw=pfPreD] (vmap.north) -- (ver.south);
+
+% ------------------------------------------------------------- legend
+\draw[flow] (15.6,1.85) -- (16.2,1.85); \node[anchor=west] at (16.25,1.85) {processing step};
+\draw[use,draw=pfTrainD] (15.6,1.4) -- (16.2,1.4); \node[anchor=west] at (16.25,1.4) {trained file used};
+\draw[use,draw=pfPreD] (15.6,0.95) -- (16.2,0.95); \node[anchor=west] at (16.25,0.95) {map data used};
+\draw[pfServeD,line width=1pt,rounded corners=1.5pt] (15.65,0.38) rectangle (16.15,0.62); \node[anchor=west] at (16.25,0.5) {final decision};
+% ------------------------------------------------------------- lane titles (drawn last, on top)
+\node[lane,text=pfTrainD,fill=pfTrain,inner sep=1pt] at (0.1,8.97) {A\quad TRAINING \textmd{-- once, before submission, on our machines; results stored in \texttt{models/}}};
+\node[lane,text=pfServeD,fill=pfServe,inner sep=1pt] at (0.1,5.72) {B\quad SERVE \textmd{-- per image on the Jetson Orin NX at 15\,W (\texttt{code/run serve}), one answer within 30\,s; grey: laptop median times, pan map}};
+\node[lane,text=pfPreD,anchor=south west]   at (0.1,0.05) {C\quad PREPROCESS \textmd{-- once per released map, automatic, any hardware (\texttt{code/preprocess}); stored in \texttt{preprocess/}}};
+\end{tikzpicture}
+\caption{The full pipeline. (A)~Before submission, a pseudo-thermal generator turns satellite imagery into registered UAV-like training pairs, on which the coarse query transform $W_{\mathrm{syn}}$ is fitted and the XoFTR matcher is fine-tuned; the confidence gate is trained on Thermal-UAV frames run with the serve settings. (C)~Once the map is released, preprocessing mosaics its patches and stores a DINOv2 feature grid, its statistics and a 1.2\,m verification map. (B)~Each frame is normalised, searched, re-ranked, verified, refined to a camera position and gated; dashed arrows show which trained files and map data each stage reads. The answer depends only on that frame, its metadata row and the frozen folders.}
+\label{fig:pipeline-full}
+\end{figure*}

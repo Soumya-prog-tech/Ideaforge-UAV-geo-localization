@@ -1,0 +1,8 @@
+name: high_altitude
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high
+frames: all
+changes:
+  coarse.levels_m: [8, 16, 32, 64]                # adaptive levels for 100-2017 m: query canvas 27-65 cells instead of up to 257 (docs/HIGH_ALTITUDE_PLAN.md 1)
+  verify.gsd_mode: floor                          # max(1.2 m, native GSD / 1.5): below ~360 m exactly the shipped 1.2 m (plan 2)
+  map_prep.serve_overview_factors: [2, 4, 8, 16]  # serve map overviews 2.4-19.2 m for CFOG at 32 m and verify up to 6.6 m (plan 3)

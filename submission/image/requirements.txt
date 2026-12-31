@@ -1,0 +1,9 @@
+# Extra packages of the team image, on top of the starter's torch 2.8.0 / torchvision / numpy 1.26.4 / OpenCV 4.10.0.84 (frozen by PIP_CONSTRAINT).
+# Pre-built wheels only (cp310; manylinux aarch64 and x86_64), so nothing compiles under QEMU.
+rasterio==1.4.4
+pyproj==3.7.1
+PyYAML==6.0.3
+scipy==1.15.3
+scikit-learn==1.7.2     # the shipped gate is fitted with exactly this version (scripts/fit_serve_gate.py, build_submission.IMAGE_SKLEARN)
+joblib==1.6.0
+pandas==2.3.3

@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# Preprocessing entry point (SPEC section 4): `/data/code/preprocess`, no arguments. Reads /data/map, /data/models, /data/code and writes
+# /data/preprocess (log: /data/preprocess/preprocess.log). Everything is in geoloc.preprocess.run.
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True            # /data/code is read-only
+
+from geoloc.preprocess.run import main      # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

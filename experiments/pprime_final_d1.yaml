@@ -1,0 +1,35 @@
+# FINAL P' on d1 (decisions 2026-11-28, docs/PPRIME.md): pprime_d1 + gate2 rescue rule r2 (decide.gate2.rescue consensus) + serve.camera_f_scale 1.0; refiner off (verify.refiner absent).
+# Paired with 9eb62d (pprime_d1_f100). Everything else = pprime_d1.
+# FINAL P' on d1: exactly the settings of experiments/pprime_high.yaml (cf6dd8 settings + serve.camera_f_scale 0.985 + verify.render_match
+# {mode: best}) on ideaforge_d1 with the ncf_g2 d1 profile (d1 scenes at the 8-64 m levels, P'(high)'s models, prebuilt engines; docs/PPRIME.md).
+name: pprime_final_d1
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_d1_ncf_g2         # d1 frames, d1 scenes at the 8-64 m levels, P'(high)'s models + prebuilt engines; recorded as dataset ideaforge_d1
+frames: all
+changes:                            # = experiments/pprime_f985_render_match_best_high.yaml (Kaggle pair: +283 points over P' without render match, docs/RENDER_MATCH.md)
+                                    # = experiments/precision_high.yaml (ca49f4) + serve.camera_f_scale 0.985 +
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: mind
+  coarse.rerank.mind: {alpha: 3.0, radius: 1, sigma: 1.0}
+  coarse.high_alt_nms: {above_m: 1000, radius_frac: 0.25, k: 80}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  # Vendetta675 f205ab config_used.yaml (nano_t8k config.yaml): candidate counts
+  verify.top_k: 15                  # was 10
+  coarse.nms.top_k: 40              # was 10 (re-rank pool stays coarse.cfog.k 50, 80 at >= 1000 m)
+  # t8k's gate during the run (geoloc/serve/gate2.py = nano-t8k-best-hardened locator.py 205-234): gate2 with per-AGL thresholds
+  # from <models>/gate2.joblib, then the two decide overrides of nano_t8k config.yaml (the same rule gate_replay.py replays offline)
+  decide.gate2: {enabled: true, rescue: {rule: consensus, max_spread_sigma: 1.0, min_cs_used: 3}}   # r2: a gate2 rescue (E <= 0) only with consensus agreement (docs/analysis/gate2_rescue_d1.md)
+  decide.high_alt_min_conf: {above_m: 2000, min_conf: 0.2}
+  decide.min_candidates_checked: 1
+  # The precision chain (geoloc/verify/precision.py), defaults of the request (the synthetic choice of max_shift_frac / Huber is not possible
+  # yet: the synthetic harness mode is not built). Every stage's position is logged (sig_v_prec_*): scripts/analysis/precision_offline.py
+  # scores none / each alone / pairs / all from this one run.
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 1.0          # the stated f (decision 2026-11-28): f x 0.985 was Pokhran-specific; on d1 f 1.0 beat 0.985 by +63 (9eb62d vs e92ce3)
+  verify.render_match: {mode: best}    # geoloc/verify/render_match.py; the gate (trained on canvas runs) does not read the render-match signals

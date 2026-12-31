@@ -1,0 +1,10 @@
+# Sanity check (c): overfit the first 100 train examples (sorted keys), fixed draws, no augmentation. Run with --overfit 100.
+base: refiner_v1.yaml
+data:
+  workers: 4
+train:
+  epochs: 150
+  lr_step_epochs: 100
+  log_every: 10
+  ckpt_every_steps: 0
+  val_grid: false            # single start each epoch; the grid is evaluated by refine_checks.py overfit-eval

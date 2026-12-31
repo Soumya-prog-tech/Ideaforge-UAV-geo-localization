@@ -1,0 +1,39 @@
+% ---- Verification flowchart (redrawn) ----
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  every node/.style={font=\sffamily\fontsize{6.6}{7.9}\selectfont},
+  st/.style={draw=black,fill=white,rounded corners=2pt,line width=0.5pt,align=center,inner sep=2.5pt,minimum height=1.1cm,text width=2.5cm},
+  lrn/.style={st,fill=ovBlueBg,draw=ovBlue},
+  dec/.style={draw=black,diamond,aspect=2.3,align=center,inner sep=0.3pt,line width=0.5pt,font=\sffamily\fontsize{6.2}{7.2}\selectfont},
+  io/.style={draw=black!50,fill=black!5,align=center,inner sep=2.5pt,minimum height=1.1cm,text width=1.75cm},
+  flow/.style={-{Latex[length=1.6mm]},line width=0.7pt},
+  lab/.style={font=\sffamily\fontsize{6.0}{7}\selectfont,text=ovGrey}]
+% loop frame
+\draw[black!35,line width=0.5pt,rounded corners=3pt] (1.95,-1.6) rectangle (13.75,3.0);
+\node[anchor=north west,font=\sffamily\bfseries\fontsize{6.8}{8}\selectfont] at (2.05,2.95) {Loop over candidates in the CFOG-fused order (at most 10)};
+% row 1
+\node[io] (c) at (0.85,0) {top-10 coarse\\candidates\\(position,\\rotation)};
+\node[st] (t) at (3.55,0) {\textbf{Tiles} at 1.2\,m/px\\frame north-up at the\\candidate's rotation; map\\tile, ${\ge}150$\,m margin;\\CLAHE on both};
+\node[lrn] (x) at (6.45,0) {\textbf{XoFTR} (TensorRT)\\fine-tuned on synthetic\\pairs; normal \emph{and}\\inverted query tile};
+\node[st] (fit) at (9.35,0) {\textbf{Similarity fit}\\MAGSAC++; better\\polarity kept (verified\\first, then more inliers)};
+\node[dec] (v) at (11.95,0) {verified?\\plausible and\\${\ge}15$ inliers};
+\node[lab,align=center] at (11.95,-1.15) {plausible: rotation ${\le}8^\circ$, scale\\change ${\le}16\,\%$, no anisotropy,\\shear or perspective};
+\draw[flow] (c)--(t); \draw[flow] (t)--(x); \draw[flow] (x)--(fit); \draw[flow] (fit)--(v);
+% row 2
+\node[dec] (ee) at (11.95,1.95) {verified with\\${\ge}30$ inliers?};
+\node[st,text width=4.1cm,minimum height=0.75cm] (nx) at (6.45,1.95) {\textbf{next candidate}, unless its expected end\\would pass the 29\,s budget};
+\draw[flow] (v.north) -- node[lab,right]{flag kept} (ee.south);
+\draw[flow] (ee.west) -- node[lab,above]{no} (nx.east);
+\draw[flow] (nx.west) -| (t.north);
+% after the loop
+\node[st,text width=2.95cm] (ch) at (16.15,1.95) {\textbf{Choose}: coarse top-1, unless a verified rival has ${\ge}2{\times}$ its inliers; none verified $\to$ top-1, flagged unverified};
+\draw[flow] (ee.east) -- node[lab,above]{yes: stop} (ch.west);
+\draw[flow] ([xshift=17mm]nx.north) -- ++(0,0.75) -| node[lab,pos=0.25,above]{all candidates checked, or budget reached} (ch.north);
+\node[st,text width=2.95cm] (pnp) at (16.15,0.0) {\textbf{PnP pose}: camera position, priors $3^\circ$ / 5\,\%; similarity answer if ${<}12$ inliers, reproj.\ ${>}3$\,px, $\Delta$att.\ ${>}10^\circ$ or $\Delta h{>}20\,\%$};
+\node[io,text width=2.95cm,minimum height=0.7cm] (g) at (16.15,-1.45) {to the gate: verified flag, inliers, ratio, reprojection, shift, rank};
+\draw[flow] (ch)--(pnp); \draw[flow] (pnp)--(g);
+\end{tikzpicture}
+\caption{Verification. Candidates are checked in order; each is matched by the fine-tuned XoFTR in both polarities and fitted with a similarity transform. The loop stops early at the first candidate verified with at least 30 inliers, and no new candidate starts if its expected end would pass the 29\,s budget. The chosen candidate is refined to a camera position by PnP, with fallback rules fixed in advance.}
+\label{fig:verify-pipeline}
+\end{figure*}

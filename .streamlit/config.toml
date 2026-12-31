@@ -1,0 +1,23 @@
+# bench ui (bench/ui/): Streamlit reads this file from the folder it is started in (`bench ui` starts it in the repository root).
+# The app opens in light mode, like docs/ui_mockups/; Settings (⋮ menu) -> theme still switches to dark. The colours match the CSS
+# variables of bench/ui/theme.py (LIGHT / DARK); tests/bench/test_bench_ui.py checks that they agree.
+
+[theme]
+base = "light"
+primaryColor = "#1D4ED8"
+backgroundColor = "#F3F4F6"
+secondaryBackgroundColor = "#F9FAFB"
+textColor = "#111827"
+
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#F3F4F6"
+secondaryBackgroundColor = "#F9FAFB"
+textColor = "#111827"
+
+[theme.dark]
+primaryColor = "#3B82F6"
+backgroundColor = "#0B0E14"
+secondaryBackgroundColor = "#1C212B"
+textColor = "#E5E7EB"
+borderColor = "#2A303B"

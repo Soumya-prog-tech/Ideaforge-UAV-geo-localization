@@ -1,0 +1,11 @@
+name: mind_nms_high
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_w8b          # (b) = (a) mind_high + the high-altitude NMS (docs/analysis/mind_rerank.md); baselines d975c3 / e1620b and mind_high
+frames: all
+changes:                            # experiments/mind_high.yaml +
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: mind
+  coarse.rerank.mind: {alpha: 3.0, radius: 1, sigma: 1.0}
+  coarse.high_alt_nms: {above_m: 1000, radius_frac: 0.25, k: 80}   # AGL >= 1000 m: NMS radius 0.25 x footprint, 80 candidates into the re-rank

@@ -1,0 +1,29 @@
+# ideaforge d1 for bench/ (the serve-path benchmark): the data of the mid-term evidence (docs/midterm_submission/evidence/).
+# Read by bench/core/experiment.py only (not a geoloc.eval.datasets profile). Paths are relative to the repository root.
+name: ideaforge_d1
+
+# The kit's dataset format: <dataset>/images/<file>.png (raw 16-bit frames) + metadata.csv with lat_gtruth / lon_gtruth.
+# This is the organiser's d1 as released (lat_sc = the truth, 500 rows): exactly the input of the evidence run (results.csv has
+# these 500 frames in this order). scripts/make_kit_devset.py writes a different set (search centre = truth + a seeded 5 km draw).
+dataset: data/d1                       # images/ (-> data/reference/images) holds the frames and metadata.csv
+metadata: data/d1/images/metadata.csv
+
+# The frozen preprocess output of the Cartosat pan map (scene A + scene B mosaic). docs/RUN_PAN_FINAL.md builds it at
+# submission/runs/pan_final/preprocess; that folder was moved with the removed submission worktree (../artifacts/MANIFEST.md
+# section 1). Its 13 files match transfer/freeze_preprocess.sha256 of the mid-term freeze.
+preprocess: ../artifacts/serve_worktree_leftovers/submission/runs/pan_final/preprocess
+
+# The frozen models/ of the mid-term submission (shipped Thermal-UAV gate, DINOv2 + XoFTR ONNX, query transform, vendored
+# DINOv2 hub code). submission/models was lost; this copy is extracted from the frozen solution.tar and checked against
+# freeze_models.sha256 (199 of 199 files, ../artifacts/MANIFEST.md).
+models: ../artifacts/restored_midterm_models/models
+
+# Frame sets: subsets of metadata.csv, kept in metadata.csv order. The split comes from the meta table (split dev | test).
+split_table: data/processed/ideaforge_meta.parquet
+frames:
+  dev: {split: dev, count: 377}
+  holdout: {split: test, count: 123, confirm: true}     # evaluation only: bench run refuses it without --confirm-holdout
+  all: {count: 500}
+
+altitude_bands_m: [300, 1000]          # low < 300 m <= mid < 1000 m <= high (metadata `alt`)
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

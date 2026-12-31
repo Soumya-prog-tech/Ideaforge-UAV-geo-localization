@@ -1,0 +1,8 @@
+# Settings of bench/ shared by the team (read by bench/sharing/hub.py).
+bench:
+  # Private Hugging Face dataset repo that holds every run's bundle: runs/<run_id>/{config.yaml, per_image.parquet, run.log, changes.diff}.
+  # The environment variable BENCH_HF_REPO overrides it. One-time setup per teammate: docs/BENCHMARK.md section 9.
+  hf_repo: MAOW-ir/Experiments
+  # Folder that holds results/runs/ (rows), results/all.csv and outputs/runs/ (bundles) for every worktree. null = the MAIN worktree of
+  # the repository (git worktree add ... writes there too, so bench ui in the main folder lists every run). BENCH_RESULTS_ROOT overrides it.
+  results_root: null

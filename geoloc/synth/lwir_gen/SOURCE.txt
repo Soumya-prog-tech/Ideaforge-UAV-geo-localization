@@ -1,0 +1,3 @@
+Vendored unchanged from origin/pseudo-rgb-lwir-generator 157ead3 (AashutoshKushwaha, 2026-10-29): pseudo_lwir_generator/lwir_gen/{__init__,generator,model}.py.
+Weights: HF MAOW-ir/pseudo-rgb-lwir-generator @ f0ffa9af746834fe39fcccd62e4267cc129056f7, rgb2lwir_r7_fp32.pt (129,883,825 B; R7_lr1e4 ckpt 6000), private.
+geoloc/synth/engine.py passes the weights path explicitly (configs/synth/engine.yaml generator_weights; scripts/synth_engine.py weights downloads it).

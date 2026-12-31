@@ -1,0 +1,105 @@
+{
+ "image": "uavloc:serve",
+ "submission": {
+  "base_chain_id": "sha256:9e762e22b018abc8541ed2e26e91efc19c584881a49566173be416a4ab080ae9",
+  "created": "2026-11-09T17:14:48+0530",
+  "image_digest": "sha256:60f964df2d8efd6faef8c5ca5dd661ea60da743f452550e9482e741a3b481680",
+  "image_tag": "uavloc:serve",
+  "preprocess_hardware": "x86_64, NVIDIA GeForce RTX 4060 Laptop GPU 8 GB, driver 550 (run without the image's CUDA forward-compat library)",
+  "preprocess_image_digest": "sha256:c16037b5af08338ea44e7186838eb6e6021adc3e43b88bb145be0fac92a31e5c",
+  "preprocess_image_tag": "uavloc:preprocess-x86",
+  "public_datasets": "Thermal-UAV (NUDT); CART (Caltech Aerial RGB-Thermal); IR-500K collection: DroneVehicle, DUT-VTUAV, AVIID; Sentinel-2 L2A; UAV-VisLoc; Boson night-time thermal; ETH MultiPoint",
+  "solution_sha256": "d25d25f074f0c99159853dc441cca847173cdddb5632018b9059440d68f1e197",
+  "storage_bytes": {
+   "code": 551178,
+   "image_above_base": 1408281600,
+   "models": 266209626,
+   "preprocess": 4855390179,
+   "total": 6530432583
+  },
+  "team": "7882",
+  "freeze_value": "9b19f053e2bd3f5a3adf6e75e23b43404f7925e135552f038857ca66bbc5f60c"
+ },
+ "timeout_s": 30.0,
+ "hard_timeout_s": 60.0,
+ "power": {
+  "mode_id": 3,
+  "mode_name": "NX16GB_15W_SIM",
+  "clocks_locked": false
+ },
+ "power_after": {
+  "mode_id": 3,
+  "mode_name": "NX16GB_15W_SIM",
+  "clocks_locked": false
+ },
+ "power_mode_ok": false,
+ "images": 500,
+ "answered_match": 420,
+ "latency_total_s": 4727.222,
+ "latency_max_s": 29.157,
+ "startups_s": [
+  386.0
+ ],
+ "restarts": 0,
+ "late": 0,
+ "timeouts": 0,
+ "crashes": 0,
+ "malformed": 0,
+ "storage_bytes": {
+  "code": 551178,
+  "models": 266209626,
+  "preprocess": 4855390179
+ },
+ "profile": {
+  "power_sensor": "VDD_IN",
+  "idle_mem_mib": 1038,
+  "idle_power_w": 4.65,
+  "startups": [
+   {
+    "mem_peak_mib": 6302,
+    "power_mean_w": 6.17,
+    "power_peak_w": 12.02,
+    "energy_j": 2382.76
+   }
+  ],
+  "mem_peak_mib": 7505,
+  "energy_total_j": 38555.6
+ },
+ "valid": true,
+ "score": {
+  "images": 500,
+  "total_points": 4160,
+  "accuracy": 0.832,
+  "accuracy_ci95": [
+   0.7996,
+   0.8628
+  ],
+  "final_score_60": 49.919999999999995,
+  "overall": {
+   "images": 500,
+   "availability": 0.84,
+   "points": 4160,
+   "points_per_answer": 9.904761904761905,
+   "median_error_m": 3.440514935934292,
+   "p90_error_m": 6.706511462451133
+  },
+  "by_altitude": {
+   "0-300 m": {
+    "images": 410,
+    "availability": 0.8365853658536585,
+    "points": 3398,
+    "points_per_answer": 9.906705539358601,
+    "median_error_m": 3.43643288576918,
+    "p90_error_m": 6.548732737655328
+   },
+   "300-1000 m": {
+    "images": 90,
+    "availability": 0.8555555555555555,
+    "points": 762,
+    "points_per_answer": 9.896103896103897,
+    "median_error_m": 3.4445969860994037,
+    "p90_error_m": 7.125362816351383
+   }
+  }
+ }
+}

@@ -1,0 +1,19 @@
+# ideaforge_high (500 frames) with the models folder of docs/GATE_ENS12.md section 3: P'(high)'s (data/models_ncf_gates_t8k) with
+# query_transform/all.npz = w8B and gate.joblib / gate.json = gate_final_ens12.
+name: ideaforge_high_w8b_ens12
+
+dataset: data/high_altitude_kit
+metadata: data/high_altitude_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}       # bench refuses the metadata if a search centre equals the truth or lies farther than radius_m
+
+preprocess: data/high_altitude_run/preprocess
+
+models: data/models_w8b_ens12
+
+split_table: data/processed/high_altitude_meta.parquet
+frames:
+  dev: {split: dev, count: 500}
+  all: {count: 500}
+
+altitude_bands_m: [500, 1200]          # low < 500 m <= mid < 1200 m <= high (the bands of configs/serve/r3.yaml): 178 / 172 / 150 frames
+truth_candidate_sigma: 8               # a candidate within 8 sigma of the truth is a truth candidate

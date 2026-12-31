@@ -1,0 +1,45 @@
+% ---- System overview (new) ----
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  every node/.style={font=\sffamily\fontsize{6.6}{7.9}\selectfont},
+  st/.style={draw=black,fill=white,rounded corners=2pt,line width=0.5pt,align=center,inner sep=2.5pt,minimum height=1.25cm,text width=2.55cm},
+  off/.style={st,fill=ovBlueBg,draw=ovBlue},
+  io/.style={draw=black!50,fill=black!5,align=center,inner sep=2.5pt,minimum height=1.25cm,text width=1.75cm},
+  flow/.style={-{Latex[length=1.6mm]},line width=0.7pt},
+  dflow/.style={-{Latex[length=1.4mm]},draw=ovBlue,dashed,line width=0.6pt},
+  tm/.style={text=ovGrey,font=\sffamily\fontsize{6.2}{7}\selectfont}]
+% lane labels
+\node[anchor=west,font=\sffamily\bfseries\fontsize{7}{8}\selectfont,text=ovBlue] at (-0.1,3.55) {OFFLINE, once per map (code/preprocess, any hardware, $\sim$1\,h for two 11.7\,GB scenes)};
+\node[anchor=west,font=\sffamily\bfseries\fontsize{7}{8}\selectfont] at (-0.1,1.22) {PER IMAGE (code/run serve on the Orin NX)};
+% offline lane
+\node[io]  (m)  at (0.85,2.6) {map GeoTIFFs\\any number of\\patches};
+\node[off] (o1) at (3.55,2.6) {\textbf{Mosaic}\\UTM 0.3\,m, per-scene\\2--98\,\% stretch, largest\\valid area first};
+\node[off] (o2) at (6.85,2.6) {\textbf{DINOv2 feature grid}\\8 and 16\,m cells,\\PCA 384$\to$128, fp16};
+\node[off] (o3) at (10.15,2.6) {\textbf{Map statistics}\\CORAL mean and\\covariance per level};
+\node[off] (o4) at (13.45,2.6) {\textbf{Verification map}\\1.2\,m/px grey COG};
+\node[io]  (pp) at (16.4,2.6) {\texttt{preprocess/}\\memory-mapped\\at serve};
+\draw[flow] (m)--(o1); \draw[flow] (o1)--(o2); \draw[flow] (o2)--(o3); \draw[flow] (o3)--(o4); \draw[flow] (o4)--(pp);
+% per-image lane
+\node[io]  (f)  at (0.85,0.25) {16-bit frame\\+ metadata row};
+\node[st]  (s1) at (3.55,0.25) {\textbf{1 Normalise} (\S\ref{sec:uav_norm})\\undistort, stretch,\\rectify north-up};
+\node[st]  (s2) at (6.85,0.25) {\textbf{2 Coarse search} (\S\ref{sec:coarse})\\$W_{\mathrm{syn}}$ + CORAL, FFT\\over the 5\,km prior disc};
+\node[st]  (s3) at (10.15,0.25) {\textbf{3 CFOG re-rank}\\top 50 $\to$ top 10,\\$z_{\mathrm{DINO}}{+}2z_{\mathrm{CFOG}}$};
+\node[st]  (s4) at (13.45,0.25) {\textbf{4 Verify} (\S\ref{sec:arch-verify})\\XoFTR (TensorRT),\\early exit, PnP pose};
+\node[st,draw=ovRed,line width=0.9pt] (s5) at (16.4,0.25) {\textbf{5 Gate} (\S\ref{sec:rejection})\\answer iff $E[\text{pts}]{>}0$\\RESULT / no\_match};
+\draw[flow] (f)--(s1); \draw[flow] (s1)--(s2); \draw[flow] (s2)--(s3); \draw[flow] (s3)--(s4); \draw[flow] (s4)--(s5);
+\node[tm] at (3.55,-0.6) {0.01\,s};
+\node[tm] at (6.85,-0.6) {1.90\,s};
+\node[tm] at (10.15,-0.6) {0.58\,s};
+\node[tm] at (13.45,-0.6) {0.23\,s (p90 1.0\,s)};
+\node[tm] at (16.4,-0.6) {0.03\,s};
+\node[tm,anchor=east] at (17.75,-0.95) {median times on a laptop (RTX 4060), pan map: total 2.26\,s median, 3.64\,s p90; Orin: Table~\ref{tab:orin}};
+% data flow from the store
+\draw[dflow] (o2.south) -- (s2.north);
+\draw[dflow] (o3.south west) -- (s2.north east);
+\draw[dflow] (o4.south west) -- (s3.north east);
+\draw[dflow] (o4.south) -- (s4.north);
+\end{tikzpicture}
+\caption{System overview. Offline, the released map (any number of patches) becomes a memory-mapped feature grid, its statistics and a 1.2\,m verification map (dashed: what each per-image stage reads). Per image, the frame is normalised, searched coarsely, re-ranked, verified and gated. The answer depends only on that image, its metadata row and the frozen folders.}
+\label{fig:overview}
+\end{figure*}

@@ -1,0 +1,39 @@
+# rudra_v3 (2026-12-01): rudra_v1_safe with two re-rank changes: coarse.rerank.cfog_score: zncc and coarse.cfog.alpha 0.3 -> 0.5.
+#   MIND (alpha 2.0, sigma 1.0), the decision layer (V7 + require_verified + on_load_error), render match in verify and f 0.985 are unchanged.
+# Measured on the 378 Pokhran dev frames (dataset pp_dev_main_w1x), laptop RTX 5050 TensorRT, no per-frame deadline, same machine and boot:
+#   rudra_v3 (local run name ours_v1_dev)  90.85 (3434 points), 371 answered, 0 wrong
+#   rudra_v1_safe (main 506352d)           90.77 (3431), 371, 0      difference +0.08 [-0.58, +0.77]: within noise
+#   rudra_v2                               90.26 (3412), 370, 0
+# These runs used the HF V7 gate 839c17ef as a stand-in, NOT the timing-free V7 b438b60c this config names: not yet replayed with it.
+# Label: fitted on evaluation frames (f 0.985 was refit on Pokhran frames; this setup was picked from dev results).
+# No bench row under this name yet (experiments/planned.txt).
+name: rudra_v3
+owner: Shrey
+dataset: pp_dev_main_w1x
+frames: all
+changes:                            # = experiments/rudra_v1_safe.yaml with the two re-rank keys marked NEW
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank (pprime_clean_w1x_v7: mind)
+  coarse.rerank.mind: {alpha: 2.0, radius: 1, sigma: 1.0}   # alpha_mind (pprime_clean_w1x_v7: 1.5)
+  coarse.cfog.alpha: 0.5                                    # NEW alpha_cfog (rudra_v1_safe: 0.3); fitted on synthetic Pokhran-map frames with CFOG zncc
+  coarse.rerank.cfog_score: zncc                            # NEW zero-mean NCC for CFOG only (MIND keeps the masked mean cosine)
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/RUDRA_PIPELINE.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib, on_load_error: base_gate}   # from rudra_v1_safe: on_load_error
+  decide.min_candidates_checked: 1
+  decide.require_verified: true      # from rudra_v1_safe
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3

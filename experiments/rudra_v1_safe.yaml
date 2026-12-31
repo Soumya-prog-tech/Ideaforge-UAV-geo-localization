@@ -1,0 +1,39 @@
+# rudra_v1_safe (2026-12-01): rudra_v1 + the decision-layer safety fixes of the decision-logic review (no gate refit, no new model).
+#   decide.require_verified: true          no answer when no candidate verified (the position would be only the coarse top-1 centre:
+#                                           good to one cell, which is within 8 sigma at 3000 m but a likely -20 at 100 m).
+#   decide.va_gate.on_load_error: base_gate if gate_v7.joblib is missing or does not load, decide with the base gate (gate.joblib,
+#                                           E > 0) and log it loudly, instead of failing start-up (every frame no_match = 0 points).
+#   Code fix that applies to every config (geoloc/confidence/va_gate.py agreement): ag_cs_pass_max_sigma is computed row by row, so a
+#   served frame (a one-row table) gets the same value as in the fit table when one consensus pass was skipped.
+# Expected effect, replayed on logged signals with the shipped V7 (gate_v7.joblib): no decision changes on run 3a2206 (500 real Pokhran
+# frames: 0 frames with one consensus pass, 0 answered without a verified candidate) or on run 05b115 (1000 synthetic xd_high frames:
+# 1 frame with one pass, same decision, E +9.84 both ways; 0 answered without a verified candidate).
+name: rudra_v1_safe
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W (932a7744) + XoFTR OrthoThermal (2c7492d7) + timing-free V7; recorded as ideaforge_high
+frames: all
+changes:                            # = experiments/rudra_v1.yaml + the two keys marked NEW
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank (pprime_clean_w1x_v7: mind)
+  coarse.rerank.mind: {alpha: 2.0, radius: 1, sigma: 1.0}   # alpha_mind (pprime_clean_w1x_v7: 1.5)
+  coarse.cfog.alpha: 0.3                                    # alpha_cfog
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/RUDRA_PIPELINE.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib, on_load_error: base_gate}   # NEW: on_load_error
+  decide.min_candidates_checked: 1
+  decide.require_verified: true      # NEW
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3

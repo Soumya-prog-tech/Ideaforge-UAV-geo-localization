@@ -1,0 +1,67 @@
+# Kaggle copy of experiments/rudra_v1_rr_zncc.yaml + {'features.engine': 'torch', 'verify.engine': 'torch'}
+# Written by notebooks/kaggle/rudra_v1_rr_zncc.ipynb (dataset kg_high exists only inside that notebook); ran once as 399c63 (T4, 60 s limit).
+name: kg_rudra_v1_rr_zncc
+owner: kaggle
+dataset: kg_high
+frames: all
+changes:
+  coarse.levels_m:
+  - 8
+  - 16
+  - 32
+  - 64
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors:
+  - 2
+  - 4
+  - 8
+  - 16
+  coarse.rerank.descriptor: cfog+mind
+  coarse.rerank.mind:
+    alpha: 1.0
+    radius: 1
+    sigma: 1.0
+  coarse.cfog.alpha: 1.0
+  coarse.rerank.input_scale: unit
+  coarse.rerank.score: zncc
+  coarse.high_alt_nms:
+    above_m: 1200
+    radius_frac: 0.1
+    k: 200
+  verify.high_alt:
+    above_m: 600
+    gsd_mode: adaptive
+  verify.very_high_alt:
+    above_m: 2000
+    max_upsample: 0.7
+  verify.engine: torch
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  decide.gate2:
+    enabled: false
+  decide.va_gate:
+    enabled: true
+    file: gate_v7.joblib
+  decide.min_candidates_checked: 1
+  fine.pnp:
+    refine:
+      huber_px: 1.5
+      rounds: 2
+      reselect_px: 3.0
+      max_move_sigma: 0.5
+      weights: conf
+  verify.recentre:
+    max_shift_frac: 0.2
+    rule: keep_better
+  verify.consensus:
+    passes: 3
+    offset_frac: 0.1
+    scales:
+    - 0.95
+    - 1.05
+    max_elapsed_s: 18.0
+  serve.camera_f_scale: 0.985
+  verify.render_match:
+    mode: best
+  verify.xoftr.coarse_thr: 0.1
+  features.engine: torch

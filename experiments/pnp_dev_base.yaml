@@ -1,0 +1,37 @@
+# pnp_dev_base = rudra_v1 with the V7 gate off (see GATE below): the flat-ground baseline of pnp_dev_dem / pnp_dev_dem_pnp. The DEM code is
+# inert without geometry.height dem_agl, so its positions should match rudra_v1 (3a2206) on the same 378 frames up to run noise.
+# Dev-only PnP study (2026-12-01, review 'PnP pose estimation: deep dive and review'). Runs on the LOCKED split's 378 dev frames
+# (configs/datasets/ideaforge_high_locked.yaml); choose only from dev, never from the 122 (holdout, measured once at the end, frozen).
+# Label of every score: `fitted on evaluation frames` (dev shares terrain with the test frames; rudra_v1 already carries f 0.985, NOT CLEAN).
+# GATE (user, 2026-12-01): the V7 gate file (b438b60c) is not available here, so decide.va_gate is OFF in all the pnp_dev arms and they are
+# compared on score_perfect_rejection (perfect-gate score: answer exactly the frames within 4 sigma), which uses every frame's position
+# whatever the gate decides (positions are kept on no_match; early exit depends on inliers, not the gate). accuracy_score in these rows
+# is the base gate's and NOT comparable with rudra_v1.
+name: pnp_dev_base
+owner: Aryaman Das
+dataset: ideaforge_high_locked
+frames: dev
+changes:                            # = experiments/rudra_v1.yaml's changes, unchanged
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank (pprime_clean_w1x_v7: mind)
+  coarse.rerank.mind: {alpha: 2.0, radius: 1, sigma: 1.0}   # alpha_mind (pprime_clean_w1x_v7: 1.5)
+  coarse.cfog.alpha: 0.3                                    # alpha_cfog
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py, docs/RUDRA_PIPELINE.md)
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: false}  # V7 unavailable: compare on score_perfect_rejection (header)
+  decide.min_candidates_checked: 1
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3

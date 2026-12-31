@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# Entry point of the solution (SPEC section 1): `/data/code/run serve`. Everything is in geoloc.serve.server; this file only puts the
+# code folder on the import path and hands over, before any heavy library is imported (stdout is redirected first thing in main()).
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True            # /data/code is read-only
+
+from geoloc.serve.server import main      # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

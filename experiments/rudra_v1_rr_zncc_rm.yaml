@@ -1,0 +1,36 @@
+# rudra_v1_rr_zncc_rm (2026-12-01): rudra_v1_rr_zncc + coarse.rerank.render_match on, the re-rank in the photo's own view (geoloc/coarse/cfog_rerank.py score_pool_render_match).
+#   Both re-rank descriptors (CFOG and MIND) compare the photo itself with the gray map drawn in the photo's view from each candidate
+#   (heading phi1 + the candidate's rotation, the frame's own tilt), instead of the top-down canvas against a top-down map window. After PR
+#   #56 (MIND only, against the old per-candidate code); every frame (min_agl_m 0), rays up to 75 deg off nadir.
+# FIRST LOOK ONLY, like rudra_v1_rr_zncc: weights 1 / 1 not fitted, V7 not refitted (it reads ss_fused_gap, which these scores change).
+# Planned run: Kaggle T4 (notebooks/kaggle/rudra_v1_rr_zncc_rm.ipynb, PyTorch engines, 60 s limit): compare with Kaggle run 399c63
+# (kg_rudra_v1_rr_zncc, the same build with the canvas re-rank) only.
+name: rudra_v1_rr_zncc_rm
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W + XoFTR OrthoThermal + timing-free V7 (as rudra_v1)
+frames: all
+changes:                            # = experiments/rudra_v1_rr_zncc.yaml + coarse.rerank.render_match (NEW)
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind
+  coarse.rerank.mind: {alpha: 1.0, radius: 1, sigma: 1.0}
+  coarse.cfog.alpha: 1.0
+  coarse.rerank.input_scale: unit
+  coarse.rerank.score: zncc
+  coarse.rerank.render_match: {enabled: true, min_agl_m: 0.0, max_offnadir_deg: 75.0}   # NEW
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  decide.gate2: {enabled: false}
+  decide.va_gate: {enabled: true, file: gate_v7.joblib}
+  decide.min_candidates_checked: 1
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}
+  verify.xoftr.coarse_thr: 0.1

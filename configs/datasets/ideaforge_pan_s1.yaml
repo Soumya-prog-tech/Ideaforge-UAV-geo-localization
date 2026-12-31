@@ -1,0 +1,80 @@
+# Variant s1 of ideaforge_pan: scene B with another 11 -> 8 bit stretch (CFOG / preprocessing experiments, docs/experiments/cfog_pan_note.md).
+# stretch 0.5-99.5 % and gamma 0.7 over the valid pixels (ideaforge_pan: 2-98 %, linear).
+# Same frames, split, cameras and priors file as ideaforge_pan (positions and search areas do not change: the same valid area). Prepare:
+#   uv run python scripts/prepare_pan_map.py stretch --config configs/datasets/ideaforge_pan_s1.yaml
+#   uv run python scripts/prepare_pan_map.py map     --config configs/datasets/ideaforge_pan_s1.yaml
+#   uv run python scripts/encode_map.py --site ideaforge_pan_b_s1 --cells 8 16
+# Run it with --dataset ideaforge_pan_s1.
+
+paths:
+  root: data/d1
+  sat: data/reference-2/268234931/BAND.tif                     # 1 band uint16 (11 bit), 0.28 m, EPSG:32643, nodata 0
+  prepared: data/processed/ideaforge_pan_s1                       # sat_rgb8.tif (the stretched scene; the frames stay in data/processed/ideaforge)
+  cameras: configs/cameras_ideaforge.yaml
+  out: data/processed/ideaforge_meta.parquet
+  map_dir: data/processed/maps/ideaforge_pan_b_s1                 # O1 output
+
+camera_id: IDEAFORGE_IR
+utm_epsg: 32643                # UTM 43N: the tile's zone (grid convergence is taken here)
+site: ideaforge_d1             # every frame: one site, one map
+map_site: ideaforge_pan_b_s1
+
+images:
+  stretch_percentiles: [1, 99] # per frame, after undistortion: raw 16-bit counts -> 8 bit
+
+satellite:
+  rgb_bands: [1, 1, 1]         # one band, written three times
+  stretch_percentiles: [0.5, 99.5] # ONE pair of limits over the whole scene (a single strip), from the exact valid histogram
+  stretch_gamma: 0.7              # t ** gamma after the clip; < 1 brightens the shadows
+  histogram: outputs/diagnostics/reference2/scan_268234931.npz
+
+# Facts and conventions of the metadata (checked by scripts/check_ideaforge_conventions.py).
+conventions:
+  heading_offset_deg: 180      # the image top points along true azimuth yaw + 180 (notebook section 7)
+  pitch_sign: -1               # tilt_pitch_deg (pose: > 0 towards the image top) = pitch_sign * wrapped metadata pitch
+  roll_sign: 1                 # tilt_roll_deg = roll_sign * wrapped metadata roll   (checked: see docs/IDEAFORGE.md)
+
+# Held-out blocks (region_group = 500 m blocks of the drone position): chosen once by scripts/make_ideaforge_split.py
+# (123 frames = 25 %, altitude mix closest to the whole set; metadata only, no model result). split = test, locked.
+splits:
+  test_groups: [rg_596_4230, rg_596_4231, rg_597_4232, rg_598_4233]
+
+map_prep:
+  src_nodata: 0                # the 8-bit RGB tile: pixels whose bands are all 0 are no-data
+
+rules:
+  map_valid_min_frac: 0.9      # map_valid_frac below this -> flagged map_edge
+  read_px: 64
+
+texture:
+  quantiles: [0.3333, 0.6667]
+
+# Benchmark profile (geoloc/eval/datasets.py; scripts/benchmark.py --dataset ideaforge, scripts/make_priors.py).
+benchmark:
+  meta: data/processed/ideaforge_meta.parquet
+  priors: data/processed/priors_ideaforge_pan.parquet
+  image_root: data/processed/ideaforge   # photo = image_root / row[image_path_column] (the prepared frames)
+  image_path_column: path
+  cameras: configs/cameras_ideaforge.yaml
+  map_site: ideaforge_pan_b_s1
+  extra_flags: [outside_map, map_edge]
+  priors_options:
+    centre: [lat, lon]           # the scored truth = the drone position
+    seeding: name
+  sets:                          # every N-th frame (one site: filename order)
+    ideaforge_smoke: {split: dev, every: 40, limit: 10}   # 10 frames: does it run
+    ideaforge_dev_quick: {split: dev, every: 4}           # ~95 frames
+    ideaforge_dev: {split: dev, every: 1}                 # the 377 tuning frames: experiments
+    ideaforge_test: {split: test, every: 1}               # the 123 held-out frames (--confirm-test): final reports
+  default_set: ideaforge_dev
+  breakdown_columns: [alt_band, texture_tag]
+  block_column: sub_flight       # 250 m blocks of the drone position
+  baseline_exp: null
+  data_hash: "946b0c035b31c15c"  # meta + priors positions; equal to ideaforge (the hash ignores the map-dependent search_area columns)
+  config_overrides:
+    coarse:
+      levels_m: [4, 8, 16]
+    # results go to the main benchmarks/results_full.csv (full log, dataset column ideaforge) and results.csv (readable table), like every dataset
+    scoring:
+      mode: sigma
+      truth: {lat: gnss_lat, lon: gnss_lon}   # the drone position

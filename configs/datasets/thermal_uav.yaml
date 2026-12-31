@@ -1,0 +1,105 @@
+# Thermal-UAV (SCC-Loc, hf.co/datasets/FloralHercules/Thermal-UAV): one meta table with the same
+# contract as uav_visloc_meta.parquet. Built by
+#   uv run python -m geoloc.io.thermal_uav build --root data/thermal_uav \
+#       --out data/processed/thermal_uav_meta.parquet
+# Code and the meaning of every column: geoloc/io/thermal_uav.py.
+
+paths:
+  root: data/thermal_uav                                # extracted NUDT.zip
+  dsm: data/thermal_uav/Reference_map/changsha/dsm.tif  # 0.3 m, orthometric, nodata 0, EPSG:32649
+  ref: data/thermal_uav/Reference_map/changsha/ref.tif  # 0.3 m Google RGB, EPSG:32649
+  cameras: configs/cameras_thermal_uav.yaml
+  out: data/processed/thermal_uav_meta.parquet
+  map_dir: data/processed/maps/thermal_uav_changsha    # O1 output (prepare-map)
+
+camera_id: M4T_IR
+utm_epsg: 32649                # UTM 49N: the reference map's zone (grid convergence is taken here)
+map_site: thermal_uav_changsha # site name of the prepared map (manifest, map store)
+
+# Coarse search for this dataset (used later by the coarse step; not wired into a search yet).
+# The benchmark does not read this section: it takes only levels_m, from benchmark.config_overrides
+# below; level_mode is an experiment choice.
+# Footprint at ~300 m AGL: 191 x 153 m, diagonal 245 m -> n = 63 / 31 / 17 cells at 4 / 8 / 16 m
+# (adaptive mode picks 8 m for target_cells 24). Encode these levels:
+#   scripts/encode_map.py --site thermal_uav_changsha --cells 4 8 16 [--map-kind gray]
+# 4 m reads the 0.30 m map at 4 / 14 = 0.286 m/px: slight upsampling.
+coarse:
+  level_mode: adaptive
+  levels_m: [4, 8, 16]
+
+# O1 (prepare-map): configs/default.yaml map_prep with these overrides. gsd_m stays 0.30: ref.tif
+# is 0.29999 x 0.30000 m in this zone already (resampled anyway: its grid is not 0.3-aligned).
+map_prep:
+  src_nodata: 0                # ref.tif has black wedges (all bands 0) inside its bounding box
+                               #   and no nodata value: mask them in map_rgb.tif / map_gray.tif
+
+rules:
+  geoid_n_m: -16.1             # EGM2008 undulation at Changsha: orthometric = abs_height - N
+  ground_percentile: 20        # ground_ref = this percentile of DSM values in the footprint disc
+  dsm_read_px: 64              # the disc's bounding square is read decimated to about this size
+  agl_source: dsm_ground       # agl = agl_dsm (dsm_ground) | agl_laser (laser)
+  agl_disagree_m: 30           # |agl_dsm - agl_laser| above this -> flagged agl_disagree
+  not_nadir_tol_deg: 1.0       # |pitch_dji + 90| above this -> flagged not_nadir
+  map_valid_min_frac: 0.9      # map_valid_frac (non-black ref.tif share of the footprint disc)
+                               #   below this -> flagged map_edge
+
+exclusions:
+  drop_site_prefixes: [nudt_]  # single-frame folders (1 image each in train and valid)
+
+splits:
+  map: {train: dev, valid: dev, test: test}   # orig_split -> split
+  # Flights (orig_split/site) that re-fly test ground: flagged test_adjacent, split = excluded.
+  # valid city1_300_ortho_day: same day as test city1, 43 min apart; 59 % of test
+  # city1_300_ortho_night lies inside it.
+  test_adjacent: [valid/city1_300_ortho_day]
+  # Flights (orig_split/site) with untrustworthy data: split = excluded (their flags are kept).
+  # village2_300_ortho_day&fog: faulty laser data (raw rel_height median 1.8 m, 63/517 targets
+  # at 0,0); the shipped truth was replaced by the drone GNSS position and the heights edited
+  # (abs - rel - DSM offset +5.9 m vs -15 m in every other folder).
+  excluded_flights: ["train/village2_300_ortho_day&fog"]
+
+texture:                       # same score as UAV-VisLoc (geoloc.io.uav_visloc.texture_score)
+  width_px: 512
+  quantiles: [0.3333, 0.6667]  # tags over this table's own frames
+
+# Benchmark profile (geoloc/eval/datasets.py; scripts/benchmark.py --dataset thermal_uav,
+# scripts/make_priors.py --dataset thermal_uav). Paths agree with `paths` / `map_site` above
+# (tests/test_datasets.py checks it).
+benchmark:
+  meta: data/processed/thermal_uav_meta.parquet
+  priors: data/processed/priors_thermal_uav.parquet
+  image_root: data/thermal_uav       # photo = image_root / row[image_path_column]
+  image_path_column: path
+  cameras: configs/cameras_thermal_uav.yaml
+  map_site: thermal_uav_changsha     # one prepared map and feature store for every flight
+  # Excluded on top of eval.exclude_flags. edited_heights is only on split=excluded frames
+  # today (a no-op on dev); kept to document intent. agl_disagree frames stay in.
+  extra_flags: [outside_map, map_edge, no_ground, edited_heights]
+  priors_options:                    # geoloc.eval.priors.make_priors keywords
+    centre: [lat, lon]               # the scored truth (|gnss - lat/lon| <= 4.2 m on clean dev)
+    seeding: name                    # per-frame seed from the file name: order/subset independent
+  sets:                              # every N-th frame per flight folder (site), filename order
+    thermal_smoke: {split: dev, every: 18, limit: 10}   # 10 frames, 4 day / 6 night, 8 areas
+    thermal_smoke20: {split: dev, every: 18, limit: 20}  # first 20 frames of thermal_quick: code checks
+    thermal_quick: {split: dev, every: 18}              # 466 frames: experiments
+    opt_mini: {split: dev, every: 180}   # notebook: ~52 frames
+    thermal_dev_every3: {split: dev, every: 3}          # confirmations
+    thermal_test: {split: test, every: 3}               # locked test flights (--confirm-test)
+  default_set: thermal_quick        # --set default
+  breakdown_columns: [day_night, area, fog]   # meta columns results are also grouped by
+  block_column: sub_flight           # paired bootstraps resample whole DJI flights
+  baseline_exp: EXP-005             # t_baseline (whole map, coarse only): runs are compared with it
+                                     #   (scripts/benchmark.py logs and records the deltas)
+  data_hash: "3011558571667760"      # meta + priors (data_hash); quoted: all digits = int in YAML
+  # Merged into the run config right after configs/default.yaml (before the experiment), so
+  # an experiment can still change them. DATA FACTS ONLY (what exists for this dataset): never
+  # method choices such as coarse.level_mode, coarse.rotation or features.map_kind; those
+  # belong to experiments.
+  config_overrides:
+    coarse:
+      levels_m: [4, 8, 16]           # feature levels encoded for this map (store manifests)
+    benchmark:
+      area_frac_edges: [0, 0.3, 0.6, 1.0]   # search_area_frac spans ~0.03-0.9 on this map
+    scoring:
+      mode: sigma                  # the official problem statement v2 (docs/BENCHMARK.md "Scoring")
+      truth: {lat: gnss_lat, lon: gnss_lon}   # the UAV GPS position, as the PS defines the truth

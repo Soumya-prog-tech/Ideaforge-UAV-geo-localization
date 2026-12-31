@@ -1,0 +1,16 @@
+# benzene-ir/ideaforge-pokhran-generated-dataset-4 (synthetic, 3 Pokhran scenes away from the real frames' strip), 4000 samples in the
+# kit format (scripts/make_syn_kit.py; 4 shards = rows k::4). Gate training data (docs/GATE_ENS12.md); not an evaluation set.
+# Donor style from all 500 Pokhran frames: allowed (team decision 2026-11-27).
+name: pp_syn4_p1
+dataset: data/syn4_p1_kit
+metadata: data/syn4_p1_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}
+preprocess: data/high_altitude_run/preprocess      # the 7-scene Pokhran preprocess covers the 3 scenes
+models: data/models_pp_w8b    # P' models with W = w8B
+split_table: data/processed/syn4_p1_meta.parquet
+frames:
+  dev: {split: train, count: 827}
+  holdout: {split: val, count: 173}
+  all: {count: 1000}
+altitude_bands_m: [500, 1200]
+truth_candidate_sigma: 8

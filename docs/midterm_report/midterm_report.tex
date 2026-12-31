@@ -1,0 +1,544 @@
+\documentclass[11pt,a4paper,twocolumn]{article}
+ 
+% ------------------------------------------------------------------
+% Packages
+% ------------------------------------------------------------------
+\usepackage[a4paper,top=1.6cm,bottom=1.8cm,left=1.5cm,right=1.5cm,columnsep=0.65cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{xurl}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{arrows.meta,fit,backgrounds,calc,shapes.geometric} % for Fig. 2
+% plainbox was used in the text but never defined
+\newtcolorbox{plainbox}{colback=gray!6,colframe=gray!45,boxrule=0.4pt,arc=2pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\small,before skip=6pt,after skip=8pt}
+\usepackage{caption}
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+ 
+% Placeholder macro -- search for \ph to find text you should replace
+\newcommand{\ph}[1]{\textcolor{red!70!black}{[#1]}}
+
+\graphicspath{{figures/}}
+\emergencystretch=2em   % fewer overfull lines in narrow columns
+% --- let floats share pages with text instead of piling up on their own pages
+\usepackage{stfloats}   % allows [b] for two-column floats (table*, figure*)
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\setcounter{dbltopnumber}{3}
+\captionsetup{font=small,labelfont=bf,skip=6pt,justification=justified,singlelinecheck=true}
+% ---- readability settings for 12 pt two-column layout ----
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{2.0ex plus 0.5ex minus 0.2ex}{1.0ex plus 0.2ex}
+\titlespacing*{\subsection}{0pt}{1.6ex plus 0.4ex minus 0.2ex}{0.8ex plus 0.2ex}
+\titlespacing*{\subsubsection}{0pt}{1.4ex plus 0.3ex minus 0.2ex}{0.6ex plus 0.2ex}
+\setlist{itemsep=2pt plus 1pt,topsep=3pt plus 1pt,parsep=0pt,partopsep=0pt}
+\setlist[itemize]{leftmargin=1.3em,labelsep=0.5em}
+\setlist[enumerate]{leftmargin=1.7em,labelsep=0.5em}
+\tolerance=1000            % allow slightly looser lines instead of overfull boxes
+\hbadness=3000
+\setlength{\parindent}{1.2em}
+\setlength{\columnseprule}{0pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 3pt}
+\setlength{\dbltextfloatsep}{12pt plus 2pt minus 3pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\clubpenalty=3000
+\widowpenalty=3000
+\raggedbottom              % avoids stretched vertical gaps next to floats
+% allow line breaks after underscores (long identifiers in narrow columns)
+\let\origunderscore\_
+\renewcommand{\_}{\origunderscore\allowbreak}
+
+\newcommand{\rk}[1]{\textbf{#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+% --- packages for the rejection-strategy section (safe to load if already present) ---
+\usepackage{multirow}
+\usepackage{adjustbox}   % shrinks a table only if it overflows
+\usepackage{colortbl}    % provides \rowcolor; avoids the xcolor [table] option clash
+
+% --- unique color names so nothing in the host gets overwritten ---
+\definecolor{rejrowhl}{RGB}{226,236,247}
+\definecolor{rejheadbg}{RGB}{242,244,247}
+
+% --- local helpers ---
+\newcommand{\rejhdr}[1]{\textbf{#1}}
+\newcommand{\rejsec}[1]{\subsection*{#1}}
+\newcommand{\chk}[1]{\textcolor{red}{\textbf{[CHECK: #1]}}}
+
+% ------------------------------------------------------------------
+% Title
+% ------------------------------------------------------------------
+\definecolor{ovBlue}{RGB}{31,78,160}
+\definecolor{ovBlueBg}{RGB}{234,241,251}
+\definecolor{ovGrey}{RGB}{110,110,110}
+\definecolor{ovRed}{RGB}{192,0,0}
+\title{Thermal UAV Visual Geo-Localisation on an Edge Device: Technical Overview}
+\author{\ph{Team ID}}
+\date{\today}
+
+\begin{document}
+\onecolumn
+\maketitle
+\tableofcontents
+\twocolumn
+
+% ==================================================================
+\section{Approach}
+\label{sec:approach}
+
+\input{pipeline_full_fig}
+
+The pipeline adapts to the map it is given (Figure~\ref{fig:pipeline-full}). Offline, the released map is turned into a feature grid, its statistics and a verification map; the query transform $W_{\mathrm{syn}}$ was fitted on synthetic thermal views generated from satellite imagery (Section~\ref{sec:lwir-gen}). Per image, the frame is rectified into the map's geometry, a coarse search proposes candidates, a cross-modal matcher verifies them and a calibrated gate decides whether to answer. Results are reported on the ideaForge development frames (377; the other 123 form a locked test set that was never scored) with two reference maps: the colour map supplied first and the Cartosat-3 panchromatic (pan) map, the type the competition uses. Unless stated otherwise, pan results search a 5\,km disc around the prior over a mosaic of two scenes.
+
+\subsection{Satellite map preparation}
+
+The map is prepared once, offline and automatically, in the 24--48~h between its release and the evaluation (about 1~h for two 11.7~GB pan scenes on one laptop GPU; 3--4~h extrapolated for $100\times100$~km). Every step works window by window.
+
+\begin{enumerate}
+\item \textbf{Mosaic.} Every GeoTIFF in the map folder is a patch, whatever their number. Each is warped (Lanczos) onto one square-pixel UTM grid at 0.30~m with the origin snapped to a multiple of the GSD, stretched to 8~bit between the 2nd and 98th percentile of its own valid pixels, and merged by a fixed rule: the patch with the largest valid area wins where patches overlap. \emph{A per-patch stretch avoids a seam (one scene is about 7\,\% brighter in the overlap), and the fixed rule keeps the output deterministic.} Uncovered ground is marked invalid and never searched.
+\item \textbf{Feature grid.} For a cell size $c$, the mosaic is read at $c/14$~m/px, so that one DINOv2~\cite{oquab2023dinov2} patch ($14\times14$~px) covers exactly one cell. Features are reduced from 384 to 128 dimensions by PCA, $L_2$-normalised and stored as float16 at 8 and 16~m. \emph{A 32~m level lowered top-1 recall (49.1 against 52.8\,\%), and every level adds to the stored size: about 50~GB for $100\times100$~km, extrapolated from 2.3~GB for a 458~km$^2$ scene, which counts towards the submission size.}
+\item \textbf{Statistics and verification map.} The CORAL statistics of the map features (Section~\ref{sec:coarse}) are precomputed, and a 1.2~m/px copy of the mosaic is kept for verification. \emph{A full-resolution $100\times100$~km mosaic would exceed 100~GB.}
+\end{enumerate}
+Two runs on the same machine (4 and 2 math threads) give byte-identical output: threads are pinned and no clock values are stored.
+
+\subsection{Frame Preparation and Geometric Normalisation}
+\label{sec:uav_norm}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_frame_normalisation.png}
+\caption{Geometric normalisation of one frame (after undistortion and the 8-bit stretch). (1)~$\mathbf K$ comes from the horizontal field of view and the image size, the camera centre $\mathbf C$ from the position and the height $h$, and $\mathbf R$ from heading, pitch and roll. (2)~The frame is downscaled with area averaging to about the target GSD before warping, because a direct warp would alias. (3)~A ground-plane homography $\mathbf H$ built from $\mathbf K'$, $\mathbf R$, $\mathbf C$ and the GSD rectifies the frame to a north-up view anchored on the point below the camera. (4)~The same warp turns a full-coverage mask into the validity mask, and an affine transform maps output pixels to UTM $(E,N)$.}
+\label{fig:uav-norm}
+\end{figure*}
+A thermal frame is distorted, rotated and often tilted, whereas the map is a flat, north-up picture. This stage brings each raw 16-bit frame, with its height above ground level (AGL), heading, pitch and roll, into the map's geometry: a north-up raster at the map GSD with a validity mask and a UTM transform. Every statistic comes from the frame itself, so an answer never depends on other frames (Figure~\ref{fig:uav-norm}).
+\begin{enumerate}
+\item \textbf{Frame preparation.} The strong lens distortion (Brown model, $k_1\approx-0.26$) is removed and the principal point re-centred. The raw counts occupy about 3\,\% of the 16-bit range, so they are stretched to 8~bit between the 1st and 99th percentile of the frame. A copy equalised with CLAHE~\cite{pizer1987clahe} serves verification; coarse search and the gate read the plain copy.
+\item \textbf{Camera model.} $\mathbf{K}$ comes from the horizontal field of view ($f=154.51$~px for the 320~px frame), $\mathbf{R}$ from heading, pitch and roll, and the camera sits at the AGL height (we treat height above take-off as AGL). \emph{Only $\mathbf{K}$, $\mathbf{R}$ and the height shape the warp; the position merely fixes the pixel-to-UTM transform.}
+\item \textbf{Anti-aliased rescaling.} The frame and $\mathbf{K}$ are rescaled to about the target GSD before warping. ideaForge frames (0.6--5~m/px at 100--800~m AGL) are never upsampled far: coarse search skips levels that would require it, and verification upsamples by at most 1.5.
+\item \textbf{Rectification.} A homography from $\mathbf{K}$, $\mathbf{R}$, the height and the target GSD maps image pixels onto the ground, assumed flat within one footprint. The output is centred on the point below the camera, so \emph{a tilted view becomes a straight-down view whose footprint sits off-centre}.
+\end{enumerate}
+
+% ==================================================================
+\subsection{Synthetic-LWIR Training Dataset Generator}
+\label{sec:lwir-gen}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_lwir_generator.png}
+  \caption{The generator reproduces layout, roads and roofs of real thermal frames, but not fine thermal texture. (a) Held-out Thermal-UAV frames, each the median-$\rho$ frame of 40 candidates (day 0.39, night 0.40): satellite RGB input, real LWIR, generated. (b) Cartosat training crops: pan crop, pseudo-LWIR crop, degraded training input (right: a strong random gain draw).}
+\label{fig:lwir-gen}
+\end{figure*}
+
+No paired thermal--satellite data exists for the target area, so we \emph{synthesise} UAV thermal frames: a satellite map is translated into a pseudo-thermal (LWIR, 8--14~$\mu$m) map, and a cropper cuts both maps with one camera geometry, which gives pixel-registered pairs with exact ground truth. The hard rule is \textbf{geometry}: temperatures may be wrong, edges may not move. The pairs train the matcher (Section~\ref{sec:arch-verify}) and the query transform $W_{\mathrm{syn}}$ (Section~\ref{sec:coarse}).
+
+\paragraph{Model.} Rule-based conversion (material classes, Planck radiometry with emissivity, atmosphere and sensor noise) reached a Spearman correlation $\rho$ of only 0.07 against real LWIR on Thermal-UAV, below plain grayscale (0.17), so we learn the mapping. The generator is a pix2pix-style~\cite{isola2017pix2pix} U-Net (32.5\,M parameters, deterministic) fused with frozen DINOv2 ViT-B/14 features, the largest single gain ($+0.07$~$\rho$; cf.\ Pix2Next~\cite{pix2next}). Inputs are RGB, optional Sentinel-2~\cite{drusch2012sentinel2} channels and a condition vector (day/night, fog, source); hour and month are dropped at random in training, \emph{since the competition gives no timestamps}. Over seven training rounds, held-out $\rho$ on Thermal-UAV rose from 0.17 (grayscale) to 0.39.
+\paragraph{Losses.} A low-pass anchor, a patch L1 with a $\pm4$~px search (absorbing the $\sim$3~px misalignment of the pairs), a two-scale PatchGAN with feature matching~\cite{wang2018pix2pixhd}, an equivariance loss $G(Tx)=T\,G(x)$ and an edge hinge against hallucinated edges. The final model shifts edges by 0.03~px (equivariance error p90 0.13~px).
+\paragraph{Data, conversion and cropping.} Training pairs come from the datasets of Table~\ref{tab:datasets}. Maps are converted in $640\times512$ tiles with 50\,\% overlap and raised-cosine blending; pan input is registered and fed as R=G=B. The \textbf{cropper} simulates the competition camera ($320\times256$, HFOV $92^\circ$, nadir, any yaw, 100--800~m), intersects corner rays with the WGS84 ellipsoid and warps \emph{both} maps with one homography, so the two crops are registered pixel for pixel.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig_soft_camera.png}
+\caption{Raw synthetic crops carry 6--23$\times$ too much energy at 0.2--0.5 cycles/px. The sensor stage brings them to within 1.4$\times$ of the real ideaForge frames in every band.}
+\label{fig:soft-camera}
+\end{figure}
+
+\paragraph{Matching the real camera.} The real camera is optically soft (Figure~\ref{fig:soft-camera}), so each crop is blurred (Gaussian $\sigma\sim U(1.2,1.9)$~px), re-stretched between the 1st and 99th percentile as in the pipeline, and given random gamma, gain, noise and column stripes. \emph{Limits:} relative temperatures, blocky water, near-infrared content in pan input, and flat-ground ideal-camera crops.
+
+\subsection{Coarse Localisation}
+\label{sec:coarse}
+
+\input{coarse_fig}
+
+The coarse stage proposes a short list of candidate positions. Verification can only choose among them, and an answer outside $8\sigma$ (65\,m at 100\,m AGL, 138\,m at 1\,km) scores $-20$, so recall is what this stage is tuned for. R@$k$ is the share of frames with a candidate within $8\sigma$ of the truth among the top $k$. Figure~\ref{fig:coarse-pipeline} shows the stage end to end.
+
+\paragraph{Map store and query canvas.} The map is encoded by a frozen DINOv2 ViT-S/14 with registers~\cite{oquab2023dinov2,darcet2024registers} at 8 and 16\,m cells, in $37{\times}37$-patch tiles that overlap by half and are blended with a Hann window. The rectified frame (Sec.~\ref{sec:uav_norm}) is rescaled with the AGL $h$ so that a patch also equals one cell, at the level that puts about 48 cells across the footprint, and placed on an $n{\times}n$ canvas whose empty corners are filled by push-pull interpolation. Five rotations ($\psi$, $\psi{\pm}2^\circ$, $\psi{\pm}4^\circ$), each with an inverted copy, give ten canvases.
+
+\paragraph{Placement score.} For a placement $\mathbf p$ the score is the masked mean cosine
+\begin{equation}
+  S(\mathbf p)=\frac{1}{|V_{\mathbf p}|}\sum_{c\in V_{\mathbf p}}
+  \hat f^{Q}_{c}\cdot\hat f^{M}_{\mathbf p+c},
+  \label{eq:coarse-score}
+\end{equation}
+where $V_{\mathbf p}$ is the set of cells valid in both query and map. All placements are scored at once by FFT, and the maximum is taken over rotations and polarities.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_coarse_heatmap.png}
+  \caption{One ideaForge development frame searched on the pan map (5\,km prior disc). Colour: placement score as a $z$-score over all placements; green ring: truth; cyan: the ten candidates sent to verification. Left: raw tokens (PCA only); the strongest peaks lie on uniform ground away from the truth. Right: the deployed alignment ($W_{\mathrm{syn}}$, centring, CORAL) gives a single sharp peak at the truth.}
+  \label{fig:coarse-heatmap}
+\end{figure*}
+
+\paragraph{Query-side alignment.}\label{sec:coarse-align}
+Plain DINOv2 tokens do not transfer from thermal to satellite imagery: on the pan map the top candidate lies within $8\sigma$ for only 0.3\,\% of frames (Table~\ref{tab:coarse-steps}). Query-side steps close most of the gap; the map features are never changed. They run in the order $W$, PCA, centring, CORAL.
+\begin{itemize}
+  \item \textbf{Self-centring.} Subtracting the mean of the query's valid cells and re-normalising removes a direction shared by every cell of a thermal frame: R@1 rises from 0.3 to 61.3\,\% (pan).
+  \item \textbf{Polarity hedge.} Thermal contrast can flip between day and night, so each canvas is also searched inverted; neutral on the ideaForge frames, kept for night flights.
+  \item \textbf{Feature statistics.} CORAL~\cite{sun2016coral} matches the query covariance to the map's at run time, without training. Per-dimension rescaling (M1) helps on the colour map but not on pan, and full whitening hurts.
+  \item \textbf{Learned transform $W$.} A $384{\times}384$ matrix on the raw tokens, before the PCA (so it survives a change of PCA basis), trained with the pipeline's own objective: a cross-entropy of the true placement against all placements. Fitted on real Thermal-UAV pairs ($W_{\mathrm{TU}}$) or on degraded synthetic thermal views of the map from the generator ($W_{\mathrm{syn}}$, 5,000 crops, 6,000 steps with cosine decay and weight averaging); $W_{\mathrm{syn}}$ followed by CORAL is best on both maps.
+\end{itemize}
+
+\begin{table}[!tbp]
+  \centering\footnotesize
+  \caption{Coarse recall on the ideaForge development frames (377; \%, a candidate within $8\sigma$ among the top $k$). Colour: 0.3\,m map, whole-map search. Pan: Cartosat-3, 5\,km prior disc. Levels of 8 and 16\,m with about 48 cells across the footprint, except the ``earlier level rule'' row. Rows below the first block are alternatives added to the hedge row. Bold: deployed.}
+  \label{tab:coarse-steps}
+  \setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\columnwidth}{@{}Yrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{Colour} & \multicolumn{2}{c}{Pan} \\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Step & R@1 & R@10 & R@1 & R@10 \\
+    \midrule
+    DINOv2, no query step          & --   & --   & 0.3  & 3.2  \\
+    + self-centring                & --   & --   & 61.3 & 72.4 \\
+    + polarity hedge               & 65.0 & 77.5 & 61.3 & 71.4 \\
+    \quad earlier level rule       & 52.8 & 67.4 & 49.6 & 58.6 \\
+    \midrule
+    M1                             & 68.7 & 80.1 & 59.2 & 73.5 \\
+    CORAL (shrink 0.1)             & 82.2 & 92.0 & 76.9 & 87.0 \\
+    $W_{\mathrm{TU}}$              & 81.2 & 93.1 & 78.2 & 89.4 \\
+    $W_{\mathrm{TU}}$ then CORAL   & 88.3 & 97.1 & 81.2 & 90.2 \\
+    \midrule
+    $W_{\mathrm{syn}}$ then CORAL  & \rk{94.2} & \rk{99.5} & \rk{82.8} & \rk{90.7} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Why the alignment works.} In the raw tokens every cell of a thermal frame shares one direction, a thermal ``tint'', so the frame scores best on uniform map areas such as water and open fields (Fig.~\ref{fig:coarse-heatmap}, left). Centring removes the shared offset; CORAL matches the spread without training, while $W$ learns which directions separate the true placement from its rivals. The two fix different things, which is why $W$ followed by CORAL beats either alone. The placement objective matters: per-cell objectives (ridge regression, per-cell InfoNCE) did worse than no training, because a single cell is only weakly similar to the map cell under it; a placement averages several hundred such weak votes into a clear peak.
+
+\paragraph{CFOG re-ranking.}\label{sec:coarse-cfog} The pan band reaches into the near infrared, where vegetation is bright, so some scenes show the opposite contrast to colour imagery. CFOG~\cite{ye2019cfog}, a dense descriptor of oriented gradients, needs no training and does not depend on the sign of contrast. For each of the 50 NMS peaks, the query canvas (best rotation and its two neighbours) and the 1.2\,m map around the peak are described at half the cell size with nine orientations, and the best masked correlation over $\pm1$-cell shifts is kept. DINOv2 and CFOG scores are $z$-scored over the 50 candidates and fused as $z_{\mathrm{DINO}}+2\,z_{\mathrm{CFOG}}$, a weight chosen out of fold over ten region groups (all ten folds chose it). On the pan map with the earlier transform, CFOG raised top-1 from 73.2 to 82.2\,\% and top-10 from 85.9 to 91.0\,\% (out of fold). It only re-orders proposals, so it cannot recover a place the DINOv2 search missed.
+
+\paragraph{Tried and rejected.} A grey map store for the DINOv2 search, query smoothing, 384-d features without PCA (a $3\times$ larger store with lower recall), a 32\,m level, a 4\,m level, $\pm10^\circ$ rotation search, a nonlinear adapter instead of $W$, and $W$ trained through CORAL (no significant gain).
+
+\subsection{Verification and Refinement}\label{sec:arch-verify}
+
+\input{verify_fig}
+
+Verification matches points between the frame and the map around each candidate and tests whether they agree on one consistent transform (Figure~\ref{fig:verify-pipeline}).
+\begin{itemize}
+\item \textbf{Tiles.} The CLAHE copy of the frame is warped north-up at the candidate's best rotation to 1.2~m/px, with the camera above the candidate; the map is read at the same resolution with a margin of at least 150~m (four coarse cells). \emph{Coarser tiles cost nothing in score (on Thermal-UAV, 1.0 instead of 0.6~m/px halves the matcher time), and the margin keeps the true place inside the tile if the coarse peak is a cell or two off.}
+\item \textbf{Matching and fit.} XoFTR~\cite{xoftr2024}, a detector-free cross-modal matcher with our fine-tuned weights, matches the normal and the inverted query tile, and a similarity transform is fitted with MAGSAC++~\cite{barath2020magsac}. \emph{After normalisation the true transform is almost a pure shift, so a similarity needs fewer matches than a homography and is less prone to false fits (70.7 vs 68.7\,\% on Thermal-UAV).} A candidate is \emph{verified} if its fit is plausible and has at least 15 inliers.
+\item \textbf{Early exit and time budget.} The loop stops at the first candidate verified with at least 30 inliers; on the pan map this leaves a median of one candidate per frame (Section~\ref{sec:edge}). No new candidate starts if its expected end, the 90th percentile of this image's own candidate times, would pass 29\,s.
+\item \textbf{Choosing the answer.} The coarse top-1 is kept unless another verified candidate has at least twice its inliers. \emph{Taking the candidate with most inliers scores the same within noise (71.2 vs 70.7\,\% on Thermal-UAV).} If nothing verifies, the coarse top-1 position goes to the gate flagged as unverified.
+\item \textbf{Refinement by pose estimation.} The answer is the camera position from a PnP pose estimate, not the point below the camera given by the similarity: \emph{a tilt error $d$ moves that point by $h\tan d$, 14--80~m on our frames.} Weak priors pull the solve towards the metadata attitude ($3^\circ$) and height (5\,\%), and fixed rules, set in advance, fall back to the similarity answer. On the colour map PnP raised the frames within $1\sigma$ from 319 to 345 of 377 (accuracy 91.0 $\to$ 92.9\,\%); the gain is largest at 260--351~m, and the fallback fires on 9\,\% of frames.
+\end{itemize}
+
+\paragraph{Fine-tuning the matcher.} Off-the-shelf matchers verify only 16--74\,\% of the Thermal-UAV frames (Figure~\ref{fig:matchers}), so we fine-tune XoFTR, starting from the original weights, on UAV-VisLoc maps rendered to pseudo-thermal by the generator (36,136 satellite-crop and 2,298 real-photo pairs from six maps) with homography supervision, random rotation ($\pm8^\circ$) and scale ($\pm10\,\%$), polarity inversion and CLAHE, for one epoch; two other maps select the checkpoint. Thermal-UAV is never used for training or selection (the generator did see its thermal frames, Section~\ref{sec:data-models}). On the validation maps the AUC at 5~px rises from 0.40/0.35 (day/night) to 0.82/0.83, above MINIMA-LoFTR's 0.65/0.61.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_matchers.png}
+\caption{Fine-tuning on synthetic pairs is the decisive step: the fine-tuned XoFTR verifies 98.7\,\% of the ideaForge development frames on the colour map (80.9\,\% with the earlier coarse stage), against 26--35\,\% for off-the-shelf matchers. Bars: share of frames with a verified candidate; diamonds: accuracy score. Thermal-UAV: 466-frame development subset, matchers as released.}
+\label{fig:matchers}
+\end{figure}
+Cross-modal training is the dominant factor (off-the-shelf 16\,\% verified against 57--74\,\%); on the ideaForge frames with an identical coarse stage, the fine-tuned matcher is worth 21.5 points over MINIMA-LightGlue. UASTHN and MINIMA's XoFTR checkpoint were dropped because they verify far fewer frames (35 and 30 against 66.5 and 57\,\% on Thermal-UAV).
+\section{Data \& Models}
+\label{sec:data-models}
+% Datasets and models tables: two separate full-width floats, so each can take the top of a page with text below it.
+% \tgroup{<ncols>}{<label>} draws a group header row.
+\providecommand{\tgroup}[2]{\multicolumn{#1}{@{}l}{\textit{\textbf{#2}}}\\[1pt]}
+\begin{table*}[!t]
+\centering\scriptsize
+\captionsetup{position=top,skip=4pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.0}
+\caption{Datasets used, grouped by purpose. \textsuperscript{a}\,Taken from IR-500K~\cite{ran2025diffv2ir}, the combined collection of paired visible--infrared images.}
+\label{tab:datasets}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth} Y Y >{\raggedright\arraybackslash}p{0.2\textwidth}@{}}
+\toprule
+\textbf{Dataset} & \textbf{Content} & \textbf{Use in this project} & \textbf{Licence} \\
+\midrule
+\tgroup{4}{Thermal generator training}
+Thermal-UAV~\cite{zhang2026scc,thermaluav_hf} & 11,890 nadir LWIR frames (DJI M4T, Changsha) with a 0.26\,m/px satellite map and DSM & Generator training (5,007 pairs, 11 mosaics); development and testing (466-frame subset) & Publicly available for academic research \\
+CART~\cite{lee2024cart} & Synchronised aerial RGB and LWIR, varied US terrain & Generator training (817 pairs) & Public academic dataset \\
+DroneVehicle\textsuperscript{a}~\cite{sun2022dronevehicle} & Aerial RGB and IR images, $840\times712$\,px & Generator training (8,812 pairs) & Public academic research benchmark \\
+DUT-VTUAV\textsuperscript{a}~\cite{zhang2022vtuav} & Visible--thermal UAV tracking, 15 scenes in two cities & Generator training (4,428 pairs) & Free for non-commercial research \\
+AVIID\textsuperscript{a}~\cite{han2023aviid} & Aerial visible--IR pairs, day and night, LWIR $640\times480$ & Generator training (1,011 pairs) & Academic research dataset \\
+Sentinel-2 L2A~\cite{drusch2012sentinel2,planetarycomputer} & Multispectral surface reflectance, 10--60\,m & Generator input channels (NIR, NDVI, NDWI), 6 scenes; never a thermal target & Open access (Copernicus Sentinel Data Terms) \\
+\addlinespace[3pt]
+\tgroup{4}{Matcher training, benchmarking and testing}
+UAV-VisLoc~\cite{uavvisloc2024} & 6,742 UAV images and 11 satellite maps (0.3\,m/px), China & Pseudo-thermal training pairs; early daytime benchmark & Open benchmark \\
+Boson night-time~\cite{xiao2024sthn,boson_hf} & Satellite--thermal pairs, FLIR Boson cameras & Training data of the evaluated UASTHN; early thermal baseline & Non-commercial research or education (data card) \\
+ETH MultiPoint~\cite{achermann2020multipoint} & Optical--thermal aerial pairs from 10 flights, $640\times512$\,px & Test split used in experiments & Public research dataset \\
+\addlinespace[3pt]
+\tgroup{4}{Synthetic, generated in this work}
+UAV Pseudo LWIR & $512\times512$ north-up satellite crops; $320\times256$ RGB/IR nadir-view UAV queries (Section~\ref{sec:lwir-gen}) & XoFTR fine-tuning & Derived; inherits source terms \\
+North India and Mumbai site maps & 20,000 synthetic LWIR UAV images with ground-truth GPS, altitude and yaw; $320\times256$, 8-bit grayscale & XoFTR fine-tuning & Derived; inherits source terms \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering\scriptsize
+\captionsetup{position=top,skip=4pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.0}
+\caption{Pretrained models, grouped by pipeline stage. \textbf{Final}: part of the submitted pipeline; \emph{training only}: used only to build the training data; \emph{evaluated}: tested as an alternative.}
+\label{tab:models}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.26\textwidth} Y >{\raggedright\arraybackslash}p{0.11\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth}@{}}
+\toprule
+\textbf{Model} & \textbf{Role} & \textbf{Status} & \textbf{Licence} \\
+\midrule
+\tgroup{4}{Coarse search}
+DINOv2 ViT-S/14~\cite{oquab2023dinov2} & Frozen patch features of map and photo & \textbf{Final} & Apache 2.0 \\
+SpectraDINO~\cite{spectradino2026} & Thermal-aware encoder, trained further in stages & Evaluated & Not shipped \\
+$W_{\mathrm{syn}}$ (ours) & Query transform, $384{\times}384$, fitted on synthetic views (Sec.~\ref{sec:coarse}) & \textbf{Final} & Ours \\
+\addlinespace[3pt]
+\tgroup{4}{Verification}
+XoFTR~\cite{xoftr2024} & Cross-modal matcher, fine-tuned on our synthetic pairs & \textbf{Final} & Research release; internal fine-tuned weights \\
+LoFTR~\cite{sun2021loftr} / ELoFTR~\cite{wang2024eloftr} & Baseline (dense, detector-free) & Evaluated & Apache 2.0 / MIT \\
+SuperPoint~\cite{detone2018superpoint} + LightGlue~\cite{lindenberger2023lightglue} & Baseline (sparse) & Evaluated & Non-commercial research / Apache 2.0 \\
+MINIMA suite~\cite{ren2025minima} & Baseline (cross-modal) & Evaluated & Academic research, open source \\
+MatchAnything (ELoFTR)~\cite{matchanything2025} & Baseline (cross-modal) & Evaluated & Research checkpoint \\
+UASTHN~\cite{xiao2025uasthn} & Alternative and second opinion; pretrained on Boson night-time & Evaluated & Research, open source \\
+\addlinespace[3pt]
+\tgroup{4}{Confidence gate (Section~\ref{sec:rejection})}
+GBM (scikit-learn)~\cite{friedman2001gbm} & Gradient-boosted trees with isotonic calibration, trained on Thermal-UAV frames & \textbf{Final} & BSD-3-Clause \\
+TabPFN-3.5~\cite{hollmann2025tabpfn} & Pretrained tabular foundation model & Evaluated & Apache 2.0 (code); separate weight terms \\
+TabICLv2~\cite{qu2025tabicl} & Alternative tabular foundation model & Evaluated & Not shipped \\
+\addlinespace[3pt]
+\tgroup{4}{Synthetic-data generator}
+DINOv2 ViT-B/14~\cite{oquab2023dinov2} & Frozen features fused into the U-Net & Training only & Apache 2.0 \\
+Pseudo-LWIR U-Net (ours) & Satellite $\to$ thermal translation (Sec.~\ref{sec:lwir-gen}) & Training only & Ours \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Datasets}
+Real thermal UAV imagery, paired visible--infrared datasets and satellite data serve three purposes (Table~\ref{tab:datasets}): training the synthetic-data generator, training and development, and testing. IR-500K~\cite{ran2025diffv2ir} is the collection from which DroneVehicle, DUT-VTUAV and AVIID were drawn.
+\noindent\textbf{Independence caveat.} The generator was trained on Thermal-UAV thermal frames, so anything trained on its output is not independent of Thermal-UAV; results there should be read with this in mind.
+
+\subsection{Pretrained Models}
+\label{sec:pretrained-models}
+Table~\ref{tab:models} lists the models, their role, whether they are part of the submitted pipeline, and their licences. We also reviewed RoMa~\cite{roma2024,romav2}, XFeat~\cite{xfeat2024} and DINOv3~\cite{dinov3}, and the UAV thermal geo-localisation methods SCC-Loc~\cite{zhang2026scc}, STHN~\cite{xiao2024sthn} and structure-aware matching~\cite{structureaware2026}.
+\noindent\textbf{Licensing note.} Several components are released for research or non-commercial use only; these terms must be resolved before any commercial deployment.
+
+\providecommand{\tbd}{\fbox{\scriptsize TBD}}
+\section{Edge Feasibility and Computational Optimization}
+\label{sec:edge}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_edge.png}
+\caption{Speed-ups measured on a laptop GPU (RTX 4060). (a)~XoFTR per candidate (20 frames, 80 candidates, medians): the shipped fp32 engines with TF32 against PyTorch, strict fp32 and fp16; ``other'' is tile rendering, heads and data-dependent steps. (b)~Early exit on Thermal-UAV (466 frames): verification time per frame and score; $N{=}30$ keeps the score and checks 2.2 instead of 10 candidates. (c)~End to end on the pan map (377 frames): PyTorch, TensorRT fp32 and fp16 with the earlier gate and no early exit, and the final configuration (fp32, $N{=}30$, Thermal-UAV gate).}
+\label{fig:edge}
+\end{figure*}
+
+Every image must be answered within 30\,s on a Jetson Orin NX 16\,GB at 15\,W, with CPU, GPU and the 8\,GB \texttt{/tmp} sharing one memory. The configuration switches below produce the speed-ups; each leaves the rest of the code unchanged (Table~\ref{tab:switches}).
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\caption{Speed-up switches of the shipped configuration.}
+\label{tab:switches}
+\newcommand{\sw}[1]{{\ttfamily\scriptsize #1}}
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{0.44\columnwidth}Y@{}}
+\toprule
+\textbf{Switch} & \textbf{Effect} \\
+\midrule
+\sw{coarse.search.backend\,=\,fft} & FFT correlation: 6.7 $\to$ 2.8\,s per frame (earlier pipeline) \\
+\sw{features.engine\,=\,trt} & DINOv2 in TensorRT fp16 (cosine 0.99998 against PyTorch) \\
+\sw{verify.engine\,=\,trt\_fp32} & XoFTR as three TensorRT engines (backbone, coarse attention, fine attention) \\
+\sw{verify.early\_exit\_inliers\,=\,30} & stop at the first candidate verified with $\ge$30 inliers \\
+\sw{29\,s soft / hard budget} & no candidate starts past the budget; answer from the finished ones \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{TensorRT port.} The network blocks of XoFTR run as engines built at start-up in \texttt{/tmp} (an engine is tied to the GPU and TensorRT version); the data-dependent steps stay in PyTorch. Linear-attention sums exceed the fp16 range, so they were rewritten in an exactly equivalent mean form, and the query, key and value tensors are split along channels to avoid a TensorRT~10.3 indexing error. Inputs are clamped to a fixed range (tile sides 64--1024\,px; development tiles span 104--1024\,px) that equals the engine profile, so no input can fall back to PyTorch; a strict mode makes any fallback an error in testing.
+
+\paragraph{Precision: fp32 with TF32, not fp16.} TensorRT fp32 (with TF32, the default on Ampere GPUs) is 1.5$\times$ faster per candidate than PyTorch and the best on the pan map (50.90/60, one wrong answer; Figure~\ref{fig:edge}c). Its small differences from PyTorch come from TF32 on \emph{both} sides: with TF32 disabled in both, TensorRT and PyTorch agree exactly (0 of 80 verification decisions flip, p95 position difference 0.025\,m), and the remaining flips are candidates within 1--4 inliers of the threshold. fp16 is a further 1.7$\times$ faster per candidate but scored 0.22 points lower on pan, verified more wrong places on the colour map, and rebuilding its engines changed verification decisions: the organisers re-run images in fresh containers and compare the answers, so fp16 stays off unless the Orin needs it.
+
+\paragraph{Early exit and polarity.} The threshold was chosen on Thermal-UAV, not on the ideaForge frames: the smallest $N$ whose score is within 0.3 points of no early exit with no extra wrong answers (Figure~\ref{fig:edge}b). On the pan map it fires on 326 of 377 frames and changes no position (316 of 317 frames answered by both runs within 0.5\,m). Matching only the coarse-preferred polarity first was not faster end to end (3.63 vs 3.55\,s per image) and was not adopted.
+
+\paragraph{Start-up, memory and determinism.} Start-up is untimed but limited to 10\,min. TensorRT timing caches made on the target device cut the engine builds on an Orin Nano from about 5.3\,min to about 66\,s. On the Nano (8\,GB), serving the pan map peaked at 7.55\,GB of 7.6\,GB, and the DINOv2 engine build failed for lack of memory in 2 of 4 start-ups, falling back to PyTorch; since a fallback changes answers between containers, a fix is being validated: engines are built before any large data is loaded, with one retry. On the laptop, answers are byte-identical across fresh processes and image orders (fixed seeds, deterministic kernels, engines rebuilt per process); the same check on the Orin follows the memory fix.
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\caption{Measured on the target class of device. Orin Nano 8\,GB in a simulated NX 15\,W mode (2 GPU TPC at 612\,MHz, 4 CPU cores at 1.42\,GHz), pan map, 20 frames, before early exit; Orin NX 16\,GB at 15\,W: to be measured with the frozen submission.}
+\label{tab:orin}
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{@{}Yrr@{}}
+\toprule
+ & \textbf{Nano (sim.)} & \textbf{NX 15\,W} \\
+\midrule
+Start-up to READY (timing caches) & 84--88\,s & \tbd \\
+Seconds per image, mean / max & 15.9 / 25.8 & \tbd \\
+Late answers ($>$30\,s) & 0 of 20 & \tbd \\
+Peak memory incl.\ idle (GB) & 7.55 & \tbd \\
+Score, all 377 frames & -- & \tbd \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent On one Nano frame, coarse search took 7.1\,s, CFOG 2.0\,s and verification 7.9\,s for ten candidates; the first candidate verified with 169 inliers, so early exit would have ended verification after about 0.8\,s. Rejected options (earlier pipeline, Thermal-UAV): an INT8 encoder (slower), a 1.0\,m verification map, only three candidates, a 768\,px matcher input and coarser cells each lost accuracy on marginal frames.
+
+% ==================================================================
+\section{Failure Analysis}
+\label{sec:failure-analysis}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig_failure_examples.png}
+\caption{Typical failures (colour map, earlier pipeline): one confident wrong answer, 1,234\,m off at 350\,m AGL, and five frames the gate rejected, mostly low-altitude views dominated by vegetation and water with little man-made structure.}
+\label{fig:failure-analysis}
+\end{figure*}
+
+\paragraph{Overall.} With the final configuration on the pan map, the pipeline answers 317 of the 377 development frames (84.1\,\%) with \textbf{no wrong answer}; median error 3.5\,m, p90 6.3\,m; accuracy score 83.3\,\% (50.01/60). On the colour map it answers 355 (94.2\,\%; 93.0\,\%, 55.80/60). Unanswered frames, not wrong answers, are what costs points (Table~\ref{tab:failure-alt}).
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\caption{Final configuration, pan map, 377 development frames, by altitude above ground.}
+\label{tab:failure-alt}
+\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{AGL} & \textbf{frames} & \textbf{answered} & \textbf{wrong} & \textbf{median} & \textbf{p90} \\
+\midrule
+0--300\,m & 308 & 86.7\,\% & 0 & 3.5\,m & 6.3\,m \\
+300--1000\,m & 69 & 72.5\,\% & 0 & 2.5\,m & 5.7\,m \\
+\midrule
+all & 377 & 84.1\,\% & 0 & 3.5\,m & 6.3\,m \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\paragraph{Where it fails.}
+\begin{itemize}
+\item \textbf{Coarse misses.} Verification cannot recover a place missing from the top 10. Most misses are low-altitude frames ($\le$125\,m, a small footprint with few distinctive structures); in the transform study about 40 of the 135 frames at $\le$125\,m were coarse misses, and no variant reduced them.
+\item \textbf{Map type.} The pan map is harder than the colour map (top-1 82.8 vs 94.2\,\%): its near-infrared response inverts vegetation contrast against thermal, which CFOG and the polarity hedge only partly absorb.
+\item \textbf{A cautious gate.} Against the earlier gate, the final gate withheld 8 correct answers and blocked one wrong answer (566\,m off): $-76$ and $+20$ points. It is under-confident on ideaForge frames (Section~\ref{sec:rejection}).
+\item \textbf{Higher altitudes.} Above 300\,m fewer frames are answered (72.5\,\%), although answered ones are accurate. Attitude errors matter more there: $1^\circ$ of pitch at 300\,m moves the ground point by about 5\,m, which the PnP pose corrects.
+\item \textbf{Untested conditions.} Frames above 351\,m AGL, and search across a seam between patches: the second pan scene covers no development frame.
+\end{itemize}
+
+\begin{table}[!tbp]
+\centering\scriptsize
+\caption{Main failure modes and mitigations.}
+\label{tab:failure-mitigation}
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{0.32\columnwidth}Y@{}}
+\toprule
+\textbf{Failure mode} & \textbf{Mitigation} \\
+\midrule
+Map mismatch (pan vs thermal) & $W_{\mathrm{syn}}$ fitted on the map type; CFOG; polarity hedge \\
+Look-alike regions & verify up to 10 candidates; inlier-ratio rule \\
+Featureless, low-altitude scenes & gate rejects; transform fitted on the target map \\
+Altitude and attitude errors & PnP camera pose with metadata priors \\
+Gate miscalibration & recalibration on the map type; more hard negatives \\
+Edge fallbacks & engines built first; strict-mode tests \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================================================================
+\section{Rejection Strategy}\label{sec:rejection}
+
+The pipeline answers with a position or \emph{no match}. A wrong answer costs 20 points, so a confidence model decides which answers to give. It predicts the probability of each error band from tabular features of the coarse search (peak scores, their ratio and uniqueness, spread, rotation sharpness) and of verification (verified flag, inliers, inlier ratio and margin, reprojection error, shift, rank, polarity). Features that depend on run time or on the size of the search area are left out: the rules forbid timing inputs, and on the Orin such a feature would take values never seen in training.
+
+\paragraph{Decision rule.} From the band probabilities $p_b$ the gate computes the expected score
+\begin{equation*}
+E=10\,p_{\le1\sigma}+6\,p_{1\text{--}2\sigma}+3\,p_{2\text{--}4\sigma}-20\,p_{>8\sigma}
+\end{equation*}
+and \emph{answers iff $E>0$}, i.e.\ when answering pays on average; with only right ($+10$) and badly wrong ($-20$), this means $P(\text{right})>2/3$. A frame with no verified candidate is never answered. Sweeping the threshold over $\{-2,0,1,2,4\}$ changed neither the answer rate nor the accuracy materially.
+
+\paragraph{Model and training data.} The shipped gate is gradient-boosted trees with isotonic calibration (scikit-learn~\cite{friedman2001gbm}), trained on 2,765 Thermal-UAV frames run with the serve settings wherever the dataset allows (TensorRT engine, CFOG, early exit; Thermal-UAV lacks body attitude, so positions come from the similarity fit). It never sees an ideaForge frame, so it cannot be tuned to the development set. A gate trained on the ideaForge frames themselves (out of fold, leave one region out) serves as a reference (Table~\ref{tab:gate}). The tabular foundation models TabPFN~\cite{hollmann2025tabpfn} and TabICL~\cite{qu2025tabicl} were better calibrated in development but were not shipped, because they are pretrained rather than fitted on our data.
+
+\begin{table}[!tbp]
+\centering\footnotesize
+\caption{Gate on the development frames with the final serve settings. TU: trained on Thermal-UAV (shipped); OOF: trained on ideaForge frames, out of fold (reference only); +V: unverified frames never answered. Accuracy score in \%.}
+\label{tab:gate}
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Map} & \textbf{Gate} & \textbf{Accuracy} & \textbf{Answered} & \textbf{Wrong} \\
+\midrule
+Pan & \textbf{TU (shipped)} & \textbf{85.7} & 86.5\,\% & \textbf{0} \\
+    & OOF & 87.4 & 90.7\,\% & 3 \\
+    & OOF+V & 89.0 & 89.9\,\% & 0 \\
+\midrule
+Colour & \textbf{TU (shipped)} & \textbf{91.9} & 93.6\,\% & \textbf{0} \\
+    & OOF & 92.8 & 99.5\,\% & 6 \\
+    & OOF+V & 94.4 & 98.7\,\% & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What it costs.} The transferred gate makes no wrong answer on either map but is under-confident on ideaForge frames: on pan, frames it gives 0.6--0.8 are right 96\,\% of the time. It therefore withholds 17--18 correct answers per map and scores 1--3 points below the in-domain reference. Recalibrating it on the target map type without selecting on the development frames is the main open improvement.
+
+\paragraph{What carries the signal.} Permutation importance on out-of-fold predictions (with grouped tests for correlated features, e.g.\ $\rho=0.86$--$0.98$ among the coarse peak scores) ranks the verification features first: verified flag, rank, inliers and shift. Most of the gain from fine matching comes through these features in the gate rather than from a better position.
+
+{\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1pt}
+
+\bibitem{isola2017pix2pix} P.~Isola \emph{et al.}, ``Image-to-image translation with conditional adversarial networks,'' CVPR 2017, arXiv:1611.07004.
+\bibitem{wang2018pix2pixhd} T.-C.~Wang \emph{et al.}, ``High-resolution image synthesis and semantic manipulation with conditional GANs,'' CVPR 2018, arXiv:1711.11585.
+\bibitem{oquab2023dinov2} M.~Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' TMLR 2024, arXiv:2304.07193.
+\bibitem{dinov3} O.~Sim\'eoni \emph{et al.}, ``DINOv3,'' arXiv:2508.10104, 2025.
+\bibitem{pix2next} ``Pix2Next,'' arXiv:2409.16706, 2024.
+\bibitem{spectradino2026} ``SpectraDINO: Modality-conditioned adaptation of RGB vision foundation models across infrared bands,'' arXiv:2605.02258, 2026.
+\bibitem{darcet2024registers} T.~Darcet, M.~Oquab, J.~Mairal, P.~Bojanowski, ``Vision transformers need registers,'' ICLR 2024, arXiv:2309.16588.
+\bibitem{ye2019cfog} Y.~Ye, L.~Bruzzone, J.~Shan, F.~Bovolo, Q.~Zhu, ``Fast and robust matching for multimodal remote sensing image registration,'' IEEE TGRS 57(11):9059--9070, 2019.
+\bibitem{sun2016coral} B.~Sun, J.~Feng, K.~Saenko, ``Return of frustratingly easy domain adaptation,'' AAAI 2016, arXiv:1511.05547.
+
+\bibitem{xoftr2024} \"O.~Tuzcuo\u{g}lu \emph{et al.}, ``XoFTR: Cross-modal feature matching transformer,'' CVPR Workshops 2024, arXiv:2404.09692.
+\bibitem{sun2021loftr} J.~Sun \emph{et al.}, ``LoFTR: Detector-free local feature matching with transformers,'' CVPR 2021, arXiv:2104.00680.
+\bibitem{wang2024eloftr} Y.~Wang \emph{et al.}, ``Efficient LoFTR: Semi-dense local feature matching with sparse-like speed,'' CVPR 2024, arXiv:2403.04765.
+\bibitem{ren2025minima} J.~Ren \emph{et al.}, ``MINIMA: Modality invariant image matching,'' CVPR 2025, arXiv:2412.19412.
+\bibitem{matchanything2025} X.~He \emph{et al.}, ``MatchAnything: Universal cross-modality image matching with large-scale pre-training,'' arXiv:2501.07556, 2025.
+\bibitem{lindenberger2023lightglue} P.~Lindenberger, P.-E.~Sarlin, M.~Pollefeys, ``LightGlue: Local feature matching at light speed,'' ICCV 2023, arXiv:2306.13643.
+\bibitem{detone2018superpoint} D.~DeTone, T.~Malisiewicz, A.~Rabinovich, ``SuperPoint: Self-supervised interest point detection and description,'' CVPR Workshops 2018, arXiv:1712.07629.
+\bibitem{roma2024} J.~Edstedt \emph{et al.}, ``RoMa: Robust dense feature matching,'' CVPR 2024, arXiv:2305.15404.
+\bibitem{romav2} ``RoMa v2: Harder better faster denser feature matching,'' arXiv:2511.15706, 2025.
+\bibitem{xfeat2024} G.~Potje \emph{et al.}, ``XFeat: Accelerated features for lightweight image matching,'' CVPR 2024, arXiv:2404.19174.
+\bibitem{pizer1987clahe} S.~M.~Pizer \emph{et al.}, ``Adaptive histogram equalization and its variations,'' Comput.\ Vis.\ Graph.\ Image Process.\ 39(3):355--368, 1987, \url{https://doi.org/10.1016/S0734-189X(87)80186-X}.
+\bibitem{barath2020magsac} D.~Barath \emph{et al.}, ``MAGSAC++, a fast, reliable and accurate robust estimator,'' CVPR 2020, arXiv:1912.05909.
+
+\bibitem{xiao2024sthn} J.~Xiao \emph{et al.}, ``STHN: Deep homography estimation for UAV thermal geo-localization with satellite imagery,'' arXiv:2405.20470, 2024.
+\bibitem{xiao2025uasthn} J.~Xiao \emph{et al.}, ``UASTHN: Uncertainty-aware deep homography estimation for UAV satellite-thermal geo-localization,'' arXiv:2502.01035, 2025.
+\bibitem{zhang2026scc} Zhang \emph{et al.}, ``SCC-Loc: A unified semantic cascade consensus framework for UAV thermal geo-localization (Thermal-UAV),'' arXiv:2604.03120, 2026.
+\bibitem{structureaware2026} ``Structure-aware matching for robust UAV thermal-to-satellite geo-localization,'' arXiv:2610.12835, 2026.
+
+\bibitem{thermaluav_hf} Thermal-UAV dataset, released with~\cite{zhang2026scc}.
+\bibitem{lee2024cart} Lee \emph{et al.}, ``Caltech Aerial RGB-Thermal (CART) dataset,'' ECCV 2024, arXiv:2403.08997.
+\bibitem{sun2022dronevehicle} Y.~Sun \emph{et al.}, ``Drone-based RGB-infrared cross-modality vehicle detection via uncertainty-aware learning,'' IEEE TCSVT 2022, arXiv:2003.02437.
+\bibitem{zhang2022vtuav} P.~Zhang \emph{et al.}, ``Visible-thermal UAV tracking: A large-scale benchmark and new baseline,'' CVPR 2022, arXiv:2204.04120.
+\bibitem{han2023aviid} Han \emph{et al.}, ``AVIID: aerial visible-to-infrared image dataset,'' J.\ Remote Sens.\ 2023, \url{https://doi.org/10.34133/remotesensing.0096}.
+\bibitem{ran2025diffv2ir} Ran \emph{et al.}, ``DiffV2IR / IR-500K,'' arXiv:2503.19012, 2025.
+\bibitem{drusch2012sentinel2} M.~Drusch \emph{et al.}, ``Sentinel-2: ESA's optical high-resolution mission for GMES operational services,'' Remote Sens.\ Environ.\ 120:25--36, 2012.
+\bibitem{planetarycomputer} Microsoft Planetary Computer, Sentinel-2 Level-2A. \url{https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a}
+\bibitem{uavvisloc2024} ``UAV-VisLoc: A large-scale dataset for UAV visual localization,'' 2024.
+\bibitem{boson_hf} Satellite-thermal geo-localization dataset (FLIR Boson, v1/v3), released with~\cite{xiao2024sthn}.
+\bibitem{achermann2020multipoint} F.~Achermann \emph{et al.}, ``MultiPoint: Cross-spectral registration of thermal and optical aerial imagery,'' CoRL 2020.
+
+\bibitem{hollmann2025tabpfn} N.~Hollmann \emph{et al.}, ``Accurate predictions on small data with a tabular foundation model,'' Nature, 2025.
+\bibitem{qu2025tabicl} J.~Qu \emph{et al.}, ``TabICL: A tabular foundation model for in-context learning on large data,'' ICML 2025, arXiv:2502.05564.
+\bibitem{friedman2001gbm} J.~H.~Friedman, ``Greedy function approximation: A gradient boosting machine,'' Ann.\ Stat.\ 29(5):1189--1232, 2001.
+
+\end{thebibliography}
+}
+ 
+\end{document}

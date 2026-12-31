@@ -1,0 +1,24 @@
+# Experiments that are written but have not run yet (bench.sharing.ci_check accepts them without a result row).
+# One name per line (the experiment's `name`), then a comment saying why / what it waits for. Remove the line when its row is committed:
+# the check fails while a listed experiment has a row.
+fp16_verify_high      # a53954 + XoFTR fp16 alone; not run (fp16_fused_verify_high, a4678b, ran instead)
+mind_d1               # MIND re-rank on ideaforge_d1 (the d1 check of P'); not run yet
+pprime_f985_d1        # P'(high) = pprime_f985_high (6ecab0) on ideaforge_d1 (d1 scenes with the 8-64 m levels, prebuilt engines); not run yet
+pprime_f985_render_match_best_high # pprime_f985_high + verify.render_match {mode: best}; Kaggle pair notebooks/kaggle/pprime_render_match_pair.ipynb, not run yet
+pprime_w8b_gate_ens12 # P' + w8B + MIND 2.25 + averaged gate (docs/GATE_ENS12.md); replayed on a dev split, no live bench run yet
+pprime_no_render_match_high      # = pprime_f985_high (6ecab0) under the fallback name; no run under this name yet
+pprime_high_r2        # pprime_high + gate2 rescue rule r2 (consensus); 40-frame online/offline smoke first (scripts/ops/smoke_gate2_frames.py)
+pprime_d1_r2          # pprime_d1 + gate2 rescue rule r2 (consensus); 40-frame online/offline smoke first
+pprime_final_sfs_high # pprime_final_high + verify.scale_from_solve; 80-frame paired smoke first (scripts/ops/paired_frames.py)
+pprime_final_ff_high # pprime_final_high + verify.frame_f + verify.scale_from_solve; 80-frame paired smoke first
+pprime_final_ff_d1 # pprime_final_d1 + verify.frame_f + verify.scale_from_solve; 80-frame paired smoke first
+pprime_clean          # Shrey's clean P'(high) (docs/CLEAN_BASELINE.md, 86.8 / 86.3 on 378 dev frames); its rows are not committed yet
+pprime_clean_w1x_v7 # pprime_clean_w1x with the answer gate = Venn-Abers V7 alone (gate2 off); final config candidate; 37a0eb replay 4537 / 0 / 489 (V7 + r2 4482)
+rudra_v1_rr_zncc   # laptop (TensorRT) run not done yet; its Kaggle copy kg_rudra_v1_rr_zncc (PyTorch engines) has row 399c63
+rudra_v1_rr_zncc_rm   # rudra_v1_rr_zncc + coarse.rerank.render_match (CFOG and MIND); laptop (TensorRT) run not done yet; its Kaggle copy kg_rudra_v1_rr_zncc_rm (PyTorch engines) has row 75b479
+rudra_v3   # rudra_v1_safe + CFOG-only zncc, alpha_cfog 0.5; measured on 378 dev frames as ours_v1_dev (90.85, 0 wrong, stand-in V7); no row under this name yet
+rudra_v2_dem   # rudra_v2 + GLO-30 DEM heights in the PnP solves only (geometry.dem_scope pnp, PR #62); laptop run not done yet
+pnp_dev_base   # PR #62 (Aryaman Das): rudra_v1 with V7 off on the 378 locked-split dev frames, flat-ground baseline; its row is not committed yet
+pnp_dev_dem   # PR #62: pnp_dev_base + geometry.height dem_agl (DEM everywhere); its row is not committed yet
+pnp_dev_dem_pnp   # PR #62: pnp_dev_dem + geometry.dem_scope pnp (DEM only in the PnP solves); its row is not committed yet
+rudra_v4   # rudra_v3 + weights 1/1, NCC for both, GLO-30 DEM in the PnP solves only; measured on 378 dev frames as abl_alpha_1_1_zncc_both_dem (93.54, 0 wrong, stand-in V7); no row under this name yet

@@ -1,0 +1,111 @@
+# Environment & Caches
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Backup files
+*.backup
+*.bak
+*.tmp
+
+# Data & Large Storage
+data/
+outputs/
+Result/
+Results/
+/tmp/
+.kaggle/
+
+# Large rasters & feature stores
+*.tif
+*.tiff
+*.zarr
+
+# Large downloads & weights
+*.zip
+*.zip.part
+*.tar
+*.tar.gz
+*.pth
+*.ckpt
+weights/*
+!weights/MANIFEST.yaml
+
+# AI & Editor files
+CLAUDE.md
+.agents/
+.claude/
+docs/CONTEXT_FOR_AI.md
+docs/reviews/
+
+# Local-only notes
+AGENTS.md
+docs/IIT Doubts.docx
+docs/ps_v2_implications.md
+*.pdf
+*.code-workspace
+/*.csv
+/*.ipynb
+ps_pipeline_eval.py
+PS_doubt_clarifications_meeting.md
+benchmark_definitions.md
+literature_approaches_analysis.md
+pipeline.md
+New folder/
+
+# SpectraDINO-T Kaggle code bundle
+dist/
+
+# --- competition material: organiser kit + base image (NEVER commit) ---
+/team_kit/
+/blobs/
+/index.json
+/manifest.json
+/oci-layout
+/uav-geoloc-base*
+# submission/: only the small reviewable text parts are tracked (code/ = the built package, image/, README.md, MANIFEST.md, models_manifest.json).
+# Everything else under it is generated and never goes to git: models/ (ONNX, checkpoints, engines, timing caches, gate), preprocess/ (map-derived), runs/, devset/,
+# models_in/, models_testonly/, models_smoke/, organiser data, logs.
+/submission/*
+!/submission/code/
+!/submission/image/
+!/submission/README.md
+!/submission/MANIFEST.md
+!/submission/models_manifest.json
+/submission/code/**/__pycache__/
+/submission/code/**/*.pyc
+/submission/models/
+/submission/preprocess/
+/submission/runs/
+/submission/devset/
+/submission/models_in/
+/submission/models_testonly/
+/submission/models_smoke/
+/frozen/
+*.frozen
+.vscode/
+# service-account keys: never commit them
+/credentials/*.json
+credentials/
+/runs/
+/scripts/submission_denylist.local.txt
+# the mid-term failure analysis (0.9 MB) is tracked on purpose, next to the other mid-term evidence
+!/docs/midterm_submission/evidence/failure_analysis.pdf
+
+# bench: rebuilt by `bench table`
+results/all.csv
+
+# scripts/download_models.py puts the team's model files here (benzene-ir/geoloc-models on Hugging Face; private, team use only)
+/models/
+
+# TensorRT engines and timing caches (built per GPU; prebuilt ones go in <models>/engines/, docs/PPRIME.md) and model files: never commit
+*.plan
+*.engine
+trt_timing*.cache
+engines/
+*.onnx
+*.joblib
+
+# Kaggle bundles (scripts/kaggle/*.sh)
+dist/

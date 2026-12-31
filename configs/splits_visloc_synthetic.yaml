@@ -1,0 +1,31 @@
+# Locked split of the UAV-VisLoc synthetic pairs (data/visloc-synthetic; pseudo-LWIR generator R7_lr1e4@6000),
+# fixed 2026-10-30 before any matcher is trained on them. Read by geoloc/synth/pairs.py (load_split).
+#
+# Roles:
+#   train   fine-tuning only
+#   val     checkpoint / hyperparameter selection only (unseen terrain: visloc11 arid, visloc05 hilly)
+#   report  reported, never used for selection: visloc03 neighbours the training map visloc04 (shared ground,
+#           configs/splits_uav_visloc.yaml groups them), so it is optimistic
+# Thermal-UAV (data/thermal_uav) is the test set and is never used in training or selection. The NUDT synthetic
+# set (data/NUDT-synthetic) is not used: its reference tiles are crops of the Thermal-UAV Changsha map.
+#
+# n and ids_sha256 (sha256 of the sorted sample ids joined by "\n") lock the membership: load_split fails if the
+# files on disk give a different set. (A stray duplicate of shard 5, visloc-train-000007/visloc-train-000005.tar,
+# was deleted 2026-10-30 after a byte-for-byte check.)
+root: data/visloc-synthetic
+roles:
+  train:
+    source: train
+    maps: [visloc01, visloc02, visloc04, visloc06, visloc08, visloc10]
+    n: 36136
+    ids_sha256: 9aa566ca82f69d685bd202eb3a1713b4253258de202a56d173e35e10f5363aef
+  val:
+    source: test
+    maps: [visloc05, visloc11]
+    n: 881
+    ids_sha256: d277c5892c90e5e57a65aae11c7ebf1fe65ab490465b11cbab365422cf7dd4e1
+  report:
+    source: test
+    maps: [visloc03]
+    n: 1479
+    ids_sha256: f345b1e2b71768dce1f10b316f075a80a4b75e80ea7879e983002e50d1984e05

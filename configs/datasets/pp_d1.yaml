@@ -1,0 +1,15 @@
+# ideaForge d1 (500 frames, Mumbai, <= 1000 m), fake 5 km search centre (scripts/make_kit_fake_prior.py, seed 0).
+# Free to train and choose on (team decision 2026-11-27); scores on it are labelled `fitted on evaluation frames`.
+# Preprocess: benzene-ir/d1-ab-preprocess (scenes A + B, levels 8-64 m, overviews 2-16).
+name: pp_d1
+dataset: data/d1_kit
+metadata: data/d1_kit/metadata.csv
+prior: {radius_m: 5000, seed: 0}
+preprocess: data/d1_run/preprocess
+models: data/models_pp_w8b    # P' models with W = w8B
+split_table: data/processed/d1_kit_meta.parquet
+frames:
+  dev: {split: dev, count: 500}
+  all: {count: 500}
+altitude_bands_m: [300, 1000]
+truth_candidate_sigma: 8

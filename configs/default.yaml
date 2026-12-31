@@ -1,0 +1,333 @@
+# Default configuration. Placeholder values — fill in as each stage is built.
+# Paths are relative to the repo root unless absolute.
+
+seed: 0                        # global seed for anything random (prior simulation, sampling)
+
+paths:
+  uav_visloc: data/UAV_VisLoc  # UAV-VisLoc root (extracted or symlinked here)
+  dem: data/dem                # Copernicus DEM GLO-30 tiles (scripts/download_dem.py)
+  processed: data/processed    # derived tables (e.g. uav_visloc_meta.parquet)
+  maps: data/processed/maps    # O1 prepared maps: <site>/map_rgb.tif, map_gray.tif, manifest.json
+  map_store: outputs/map_store # O6 chunked feature grids + manifest
+  outputs: outputs             # results, plots, CSVs
+
+prior:
+  radius_m: 5000               # prior is within this distance of the true point
+  simulate: true               # UAV-VisLoc has no prior -> sample uniformly in the disc
+  clip_to_map: true            # search window = prior disc + footprint, clipped to the map
+  mask_gsd_m: 19.2             # map-mask resolution for the 'effective search area' statistic
+
+# UAV-VisLoc metadata table (geoloc/io/uav_visloc.py, scripts/build_uav_visloc_meta.py)
+uav_visloc:
+  cameras: configs/cameras_uav_visloc.yaml
+  splits: configs/splits_uav_visloc.yaml
+  min_agl_m: 100               # below this the frame was taken on/near the ground -> dropped
+  cruise_tol_m: 50             # |height_asl - flight median| above this -> flagged `climb`
+  texture:
+    width_px: 512              # images are scored at this width (both cameras alike)
+    quantiles: [0.3333, 0.6667]  # low < q1 <= medium < q2 <= high, over all kept images
+
+# Scoring (geoloc/eval/score.py, docs/BENCHMARK.md "Scoring"). Two modes:
+#   metres: the placeholder table below (UAV-VisLoc, legacy; the default so its numbers are unchanged)
+#   sigma:  the official problem statement v2 (received 2026-10-27); the Thermal-UAV profile sets it
+scoring:
+  mode: metres                 # metres | sigma
+  # --- metres mode: error thresholds in metres
+  bins:
+    - {max_error_m: 100, points: 8}
+    - {max_error_m: 250, points: 4}
+    - {max_error_m: 500, points: 2}
+  beyond_points: -4            # error > 500 m
+  no_match_points: 0
+  # Band edges are half-open [lo, hi): 99.9 m -> +8, exactly 100 m -> +4, 250 -> +2, 500 -> -4.
+  min_answer_rate: {}          # per group, e.g. {EO_low: 0.5}; unknown yet
+  # --- which columns of the meta table are the true position (the metres and sigma errors are
+  # measured to it). The problem statement scores against the UAV's GPS position; Thermal-UAV
+  # sets gnss_lat / gnss_lon (< 1 m from lat / lon, the image-centre target, on its nadir frames).
+  truth: {lat: lat, lon: lon}
+  # --- sigma mode (problem statement v2): sigma = sqrt(floor_m^2 + (gsd_mult * GSD)^2) metres,
+  # GSD = max(h, min_altitude_m) / f. Error <= 1 sigma +10, 1-2 +6, 2-4 +3, 4-8 0, > 8 sigma -20,
+  # no match 0. Bands are closed on the upper side (exactly 1 sigma -> +10). Accuracy score =
+  # total points / (10 N), floored at 0; final dataset score = 60 x accuracy score.
+  sigma:
+    floor_m: 8
+    gsd_mult: 3
+    min_altitude_m: 100
+    altitude_col: agl          # h. The competition gives altitude above take-off; Thermal-UAV
+                               #   uses AGL (Changsha is flat, so the two agree here)
+    bands:
+      - {max_sigma: 1, points: 10}
+      - {max_sigma: 2, points: 6}
+      - {max_sigma: 4, points: 3}
+      - {max_sigma: 8, points: 0}
+    beyond_points: -20         # error > 8 sigma
+    no_match_points: 0
+    boundary: inclusive        # inclusive: error == edge takes the better band
+    final_scale: 60            # final dataset score = final_scale x accuracy score
+    # Which camera gives f (GSD = h / f): dataset = the dataset's own camera (Thermal-UAV M4T,
+    # f = 2005 px, sigma ~ 8.0 m at 300 m), competition = competition_f_px at the same h, or a
+    # camera id of the cameras file. Every sigma run also reports the competition variant
+    # (columns *_comp) so we see what the same errors would score with the real camera.
+    camera: dataset
+    competition_f_px: 196.4    # implied by the PS example (sigma ~ 17 m at h = 1000 m); the
+                               #   nominal 92 deg HFOV on 320 px would give ~155 px. Replace
+                               #   with the real intrinsics when supplied.
+
+# Altitude bands (metres AGL, [min, max)) used to pick the map pyramid level (O4) and to
+# group evaluation reports. Placeholder: UAV-VisLoc spans ~190-840 m AGL; organiser bands TBD.
+altitude_bands:
+  - {name: low,  min_m: 0,    max_m: 500}
+  - {name: mid,  min_m: 500,  max_m: 1200}
+  - {name: high, min_m: 1200, max_m: 3000}
+
+# O1 map preparation (geoloc/offline/map_prep.py, scripts/preprocess_map.py)
+map_prep:
+  gsd_m: 0.30                  # square UTM pixels; matches the native N-S resolution (0.298 m)
+  overview_factors: [2, 4, 8, 16, 32, 64]   # -> 0.6, 1.2, 2.4, 4.8, 9.6, 19.2 m/px
+  resampling: lanczos          # reprojection kernel (source -> 0.30 m UTM)
+  overview_resampling: average # box filter for the overview pyramid
+  valid_alpha_min: 128         # output pixel is valid if >= half of it is covered by the source
+  src_nodata: null             # source pixels with ALL bands == this are invalid too (null: only
+                               #   the source's own nodata/mask; Thermal-UAV ref.tif uses 0)
+  compress: deflate            # lossless (jpeg would be ~5x smaller but adds block artefacts)
+  block_px: 512                # internal COG tile size
+  window_px: 4096              # processing window: bounds RAM use (~4096^2 x 4 bytes per read)
+  warp_mem_mb: 512             # GDAL warper working memory
+
+# Evaluation harness (geoloc/eval, scripts/evaluate.py)
+eval:
+  out_dir: outputs/eval        # one sub-folder per run
+  group_by: [split, site, texture_tag, agl_band, camera_id]
+  exclude_flags: [uncalibrated_camera]   # camera B is excluded until calibrated (CLAUDE.md)
+  recall_k: [1, 5, 10, 20]     # candidates file: Recall@K ...
+  recall_d_m: [100, 250, 500]  # ... within d metres
+
+# O3/O4 dense feature grids (geoloc/offline/features.py, scripts/encode_map.py)
+features:
+  model:
+    repo: facebookresearch/dinov2   # torch.hub; cached in ~/.cache/torch/hub
+    name: dinov2_vits14_reg         # ViT-S/14 with 4 registers; final-layer patch tokens
+    patch_px: 14
+    dim: 384
+  cell_sizes_m: null           # levels to encode (O4); null = coarse.levels_m (one list). Set a
+                               #   list only as an explicit override (a warning if it differs).
+                               #   Map read at cell / 14 m/px
+  map_kind: rgb                # map the encoder sees: rgb | gray (luminance as 3 identical
+                               #   channels; store <map_store>/<site>__gray, geoloc.offline.features)
+  tile_patches: 37             # 518 px tiles
+  stride_patches: 18           # neighbouring tiles overlap by 19 patches (51 %) -> each cell
+                               #   is seen by ~4 tiles; Hann weights at ~50 % overlap blend flat
+  window: hann                 # per-tile blending weight (hann | uniform)
+  window_floor: 0.001          # minimum weight, so edge-only cells still get a value
+  resampling: average          # map read kernel (downsampling 0.3 m -> c / 14)
+  read_threads: 8              # GDAL warper threads for map reads (4x faster than 1)
+  min_valid_frac: 0.5          # cell is valid if >= half of its pixels have map data
+  pca_dim: 128                 # 384 -> D, fitted per map; or per level, e.g. {4: 64, 8: 128}
+  projection: pca              # pca: the 384-d tokens projected to pca_dim | none: stored as they are (384-d,
+                               #   L2-normalised per cell, same tiles / stride / Hann); the query skips
+                               #   the projection too. A separate store, <site>__nopca (O3: scripts/encode_map.py
+                               #   --projection none); pca_dim is ignored
+  pca_sample_tiles: 96         # random tiles encoded to fit the PCA ...
+  pca_sample_cells: 100000     # ... and at most this many valid interior cells from them
+  batch_size: 16               # tiles per GPU batch (FP16 ViT-S/14 at 518 px: ~0.3 GB)
+  fp16: true
+  engine: torch                # ONLINE query encoder: torch | trt (geoloc/accel/trt_dinov2.py; build the
+                               #   engine on this machine with scripts/export_dinov2.py). Offline map
+                               #   encoding always uses the PyTorch encoder; a masked query.fill needs torch.
+
+# Orientation / alignment check at the true pose (geoloc/eval/orientation.py, notebooks/02):
+# Gaussian sigma (output pixels) applied to (UAV, map) before the gradients, per modality. IR is
+# softer (night most), auto-stretched per frame and has sharpening halos.
+alignment:
+  blur_sigma_px: {EO: [1.0, 1.0], IR: [1.5, 1.5], IR_night: [2.0, 2.0]}
+
+# Stage 6a coarse search, online steps 2-3 (geoloc/coarse, scripts/run_coarse.py)
+coarse:
+  cell_m: 16                   # feature-grid level in fixed mode; query read at cell / 14 m/px
+  level_mode: fixed            # fixed: always cell_m | adaptive: per image, the level of levels_m
+                               #   whose canvas n (cells across) is closest to target_cells
+                               #   (geoloc/coarse/levels.py, docs/COARSE.md)
+  levels_m: [8, 16, 32]        # levels to choose from in adaptive mode, and the levels O4 encodes
+  encoder:                     # the query-side encoder (the map side is always the frozen DINOv2 above)
+    query: dinov2              # dinov2: the map's own encoder | spectradino: the thermal student
+                               #   (geoloc/train/spectradino, docs/SPECTRADINO_T.md): grey photo in,
+                               #   same 384-d tokens out; the PCA, centring and search stay unchanged
+    query_ckpt: null           # spectradino: the merged student file (train.py's student_merged.pt)
+  use_dim: null                # use only the first k stored PCA dims (map and query, re-normalised
+                               #   per cell); null = all (geoloc.offline.features.load_feature_level)
+  target_cells: 24             # wanted n = footprint diagonal / cell (log distance)
+  min_input_gsd_ratio: 0.7     # never feed the encoder finer than 0.7 x the photo's native GSD
+  rotation:                    # heading offsets added to phi1: 0, +-step, ... within +-max_deg
+    max_deg: 30                #   (step 4 -> -28..+28, 15 rotations; any error within +-30 is
+    step_deg: 4                #   <= 2 deg from a tried offset)
+  scales: [1.0]                # only 1.0 is used in Stage 6a (kept for the scale search later)
+  query:
+    fill: pushpull             # empty canvas area: zero | mean | pushpull | attnmask
+                               #   (pushpull won scripts/check_query_edges.py, docs/COARSE.md)
+    min_valid_frac: 0.5        # query cell is valid if >= this fraction of it is real photo
+    center: none               # none | self: per canvas, subtract the mean of the valid cells
+                               #   after the PCA + L2 norm, then re-normalise (docs/COARSE.md
+                               #   "Query centring"; geoloc.coarse.query.center_cells)
+    stats: none                # none | m1 | m2: match the map's feature statistics (needs center: self;
+                               #   geoloc/coarse/stats.py). m1: per-dim std of the query set to the
+                               #   map's; m2: whiten both sides with the map's covariance
+    stats_eps: 0.001           # m1: a query std below this is clamped to it
+    m2_lambda: 0.1             # m2: ridge = this x the mean eigenvalue of the map covariance
+    m2_dims: null              # m2: keep the top-k whitened directions (null = all)
+    erode_cells: 0             # extra cells dropped along the photo edge (check: the outer
+                               #   ring still separates right from wrong at 2/3 of the interior)
+    max_batch: 16              # rotations per encoder forward pass (>= 15: all in one pass)
+  window:
+    margin_m: 100              # extra map around prior +- (radius + half footprint diagonal)
+    min_map_overlap: 0.5       # placement allowed only if >= this fraction of the valid query
+                               #   cells land on valid map cells
+  search:
+    fp16: false                # correlation in float32 (fp16 on GPU is an untested option)
+    backend: conv              # conv: direct conv2d (reference) | fft: the same correlation via
+                               #   rfft2 / irfft2 (float32, fp16 is ignored), tiled by its own memory
+                               #   budget and by max_window_cells (geoloc.coarse.search.correlate_fft)
+    region: prior_disc         # prior_disc: placements within prior.radius_m of the prior |
+                               #   whole_map: every placement on the map (the prior is ignored by
+                               #   the search, still recorded); docs/COARSE.md "Search region"
+    max_window_cells: 2000000  # larger windows are correlated in tiles overlapping by one canvas
+                               #   (same result; bounds GPU memory: 2e6 cells x 128 x 4 B = 1 GB)
+  nms:
+    top_k: 10                  # candidates kept per image (analysis; step 4 will take fewer)
+    radius_frac: 0.5           # NMS radius = frac x sqrt(footprint w x h) (~half the footprint)
+  spread_top_n: 5              # peaks used for the score-weighted spread signal
+  diag_max_peaks: 1000         # truth-rank diagnostics: at most this many distinct places counted
+                               #   above the truth (gt_rank_capped when hit); never a model input
+  cropTTA:                     # Coarse CropTTA (geoloc/coarse/croptta.py, docs/GATE.md): re-search with
+                               #   crops of the query at the best rotation and compare the crops' peaks
+                               #   with the full photo's. A confidence signal; never changes the answer.
+    enabled: false             # needs --stages ...,croptta; not part of the coarse cache key
+    layouts: [corners]         # corners (4) | centre (1) | halves (4); combine, e.g. [corners, centre, halves]
+    keep_frac: 0.75            # each crop keeps this fraction of the valid-cell box height / width
+    min_cells_frac: 0.4        # skip a crop with fewer valid cells than this x all valid cells ...
+    min_cells: 60              # ... or than this many
+    recenter: crop             # crop: subtract the crop's own mean cell vector | none: the full photo's
+  diag_hit_m: 100              # truth-rank diagnostics: a peak within this of the truth is a hit
+  report:                      # scripts/run_coarse.py report
+    recall_k: [1, 3, 5, 10]
+    recall_d_m: [50, 100, 200]
+    out_dir: outputs/coarse    # one sub-folder per run
+
+# End-to-end entry point (geoloc/cli.py): overrides merged over map_prep for the reference map
+# the CLI prepares itself (unknown source: black filler without a nodata value is possible).
+cli:
+  map_prep:
+    src_nodata: auto           # the file's declared nodata, else pixels whose bands are all 0
+
+# Step 4 verification (geoloc/verify, scripts/run_verify.py)
+verify:
+  matcher: superpoint_lightglue  # superpoint_lightglue | sift | loftr | minima_loftr (docs/MATCHERS.md lists
+                               #   the matchers that are not available here)
+  top_k: 10                    # coarse candidates checked, in rank order
+  gsd_mode: fixed              # tile GSD per image (geoloc.verify.verify.verify_gsd):
+                               #   fixed: always gsd_m | adaptive: the largest of gsd_min_m,
+                               #   native GSD / max_upsample, footprint width / target_px
+  gsd_m: 0.6                   # fixed mode: query and map tiles are matched at this resolution
+  gsd_min_m: 0.3               # adaptive: never finer than the map raster (map_prep.gsd_m)
+  max_upsample: 1.5            # adaptive: never enlarge the photo more than this
+  target_px: 640               # adaptive: wanted query tile width (nadir footprint width / GSD)
+  margin_min_m: 150            # map tile = query footprint box + margin on every side, margin =
+  margin_cells: 4              #   max(margin_min_m, margin_cells x coarse cell); a candidate
+                               #   further than this from the truth cannot be recovered
+                               #   (UAV-VisLoc cells <= 32 m: always 150 m)
+  map_kind: gray               # prepared map read for the tile: gray | rgb (rgb is converted to gray)
+  model: homography            # transform fitted to the matches (MAGSAC++): homography | affine | similarity
+                               #   (similarity = MAGSAC++ affine inliers refitted to rotation+scale+shift)
+  rerank: inliers              # which verified candidate answers: inliers (most inliers) | coarse (the
+                               #   coarse top-1, refined only) | margin (top-1 unless another verified
+                               #   candidate has >= rerank_factor x its inliers)
+  rerank_factor: 2.0
+  contrast: none               # none | clahe on both tiles before matching (thermal)
+  clahe: {clip: 2.0, tile: 8}
+  polarity: normal             # normal | both: also match the inverted query tile, keep the better
+  minima_loftr: {weights: data/thermal_uav/checkpoint/MINIMA/minima_loftr.ckpt, max_side: 1024, min_conf: 0.2}
+  mask_erode_px: 4             # drop matches within this many px of a tile's invalid area
+  min_matches: 8               # fewer matches -> no homography
+  superpoint: {max_keypoints: 2048, detection_threshold: 0.0005}
+  lightglue: {depth_confidence: 0.95, width_confidence: 0.99, filter_threshold: 0.1}
+  sift: {max_keypoints: 4000, ratio: 0.8}
+  ransac: {thresh_px: 3.0, max_iters: 10000, confidence: 0.999}   # MAGSAC++ (cv2.USAC_MAGSAC)
+  plausible:                   # how far H may be from a pure shift (after step 1 it should be one)
+    max_rotation_deg: 8        #   coarse rotation step is 4 deg -> residual <= 2 deg plus slack
+    max_log_scale: 0.15        #   ~16 % (AGL error, hills)
+    max_anisotropy: 0.10
+    max_shear: 0.10
+    max_perspective: 0.15      #   relative scale change across the tile
+  min_inliers: 15              # plausible + this many inliers = verified
+  early_exit_inliers: null     # stop at a candidate verified with >= this many inliers (null: off)
+  report:
+    recall_d_m: [25, 50, 100, 200]
+    out_dir: outputs/verify    # one sub-folder per run
+
+# Step 5 confidence (geoloc/confidence, scripts/train_confidence.py)
+confidence:
+  model: gbm                   # gbm (sklearn HistGradientBoosting) | logreg (fallback) | tabpfn (EVALUATION ONLY: its
+                               #   weights licence forbids production use; needs the tabpfn package; never saved)
+  features: [coarse, verify, context]   # signal groups (geoloc/confidence/features.py)
+  gbm: {max_depth: 3, learning_rate: 0.05, max_iter: 300, min_samples_leaf: 20,
+        l2_regularization: 1.0}
+  logreg: {C: 1.0}
+  tabpfn: {device: auto, n_estimators: null}   # auto = cuda when available; null = the package default
+  calibration: isotonic        # isotonic | sigmoid | none (CalibratedClassifierCV)
+  calibration_cv: 3            # lowered automatically when a band has fewer images
+  cv_group: region_group       # out-of-fold probabilities: leave one region group out
+  extra_cv: [sub_flight]       # gate module: also report out-of-fold results with these groupings
+  permutation_repeats: 5       # gate module: shuffles per feature in the permutation importance
+  reliability_bins: 10
+  out_dir: outputs/confidence  # one sub-folder per trained model
+  model_path: null             # trained model the end-to-end pipeline loads (step 6 / CLI)
+
+# Step 6 decide (geoloc/decide, scripts/decide.py)
+decide:
+  min_expected_score: 0.0      # answer when E[points] > this (0 = exactly when it pays)
+  group_by: [agl_band]         # group label = these columns joined by "_"; must match the keys
+                               #   of scoring.min_answer_rate (e.g. EO_low once IR exists)
+  sweep: [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0]   # thresholds compared in the decide report
+  gate_sweep: [-2.0, 0.0, 1.0, 2.0, 4.0]   # gate module (coarse-only gate): thresholds of E
+  out_dir: outputs/decide      # one sub-folder per run
+
+# Standard benchmark: every experiment is measured the same way (scripts/benchmark.py,
+# docs/BENCHMARK.md). Experiments change behaviour through override files in
+# configs/experiments/, never by editing this file on their branch.
+# Thermal-UAV is the primary dataset (profile: benchmark: in configs/datasets/thermal_uav.yaml).
+# The keys sets, set_aliases, data_hash, baseline_exp and default_set below are UAV-VisLoc's
+# built-in (legacy) profile: used only with --dataset uav_visloc (geoloc/eval/datasets.py).
+benchmark:
+  default_dataset: thermal_uav # --dataset default of scripts/benchmark.py, make_priors, compare_runs
+  sets:                        # UAV-VisLoc sets: every N-th frame per site (filename order)
+    smoke: {split: dev, every: 3, limit: 10}  # 10 images spread over the sites: does it run
+    quick: {split: dev, every: 9}    # 449 images: experiments
+    dev_every3: {split: dev, every: 3}   # 1344 images = run_coarse dev_every3: confirmations
+    dev_full: {split: dev, every: 1}     # 4025 images: every calibrated dev frame
+    test_every3: {split: test, every: 3} # locked test sites: final report only (--confirm-test)
+  set_aliases: {full: dev_every3}  # old names still accepted on the command line
+  path: pipeline               # pipeline = the CLI's code path (geoloc.pipeline.Pipeline, one decode);
+                               #   legacy = stage-1 harness (two decodes), kept for comparison (--path)
+  baseline_exp: EXP-000        # UAV-VisLoc runs are compared with this (--baseline overrides);
+                               #   each dataset profile has its own (thermal: none yet)
+  default_set: quick           # UAV-VisLoc --set default
+  area_frac_edges: [0, 0.5, 0.9, 1.0]   # area_frac_bin edges (benchmarks/groups.py); the
+                               #   Thermal-UAV profile sets its own (a data fact of its map)
+  compare:                     # benchmarks/compare.py: paired block bootstrap of points/image
+    block_len: 10              # consecutive frames per block, within a site (frames are correlated)
+    n_boot: 10000
+  normalisation:               # optional module: alignment NCC at the true pose (diagnostic)
+    max_images: 50             # spread evenly over the run's images
+    gsd_m: 0.6
+    margin_m: 50
+  map_prep:                    # optional module: offline encoding cost, extrapolated to 100 x 100 km
+    site: "09"                 # must be a dev site with a prepared map at least box_km wide
+    box_km: 5
+  warmup_images: 5             # first images excluded from latency (model load, autotune)
+  time_limit_s: 30             # per-image time limit of the competition: n_over_time_limit counts the images above it
+  jetson_factor: null          # Jetson time = laptop time x this factor (measure it, then set it): when set, the
+                               #   run also reports n_over_time_limit_jetson; null = no projection
+  gpu_sample_ms: 200           # nvidia-smi sampling interval
+  recall_d_m: [25, 50, 100, 250, 500]
+  out_dir: outputs/benchmark   # EXP-###/<set>/ per run; _cache/ holds reusable stage results
+  data_hash: 605a8981132bfc93  # UAV-VisLoc meta + priors content hash (geoloc.eval.benchmark);
+                               #   a run on other data is flagged in its report and results row

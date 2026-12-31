@@ -1,0 +1,54 @@
+# rudra_v2_dem (2026-12-02): rudra_v2 + the GLO-30 DEM heights in the PnP solves only (geometry.dem_scope pnp; code from PR #62, 484eddd).
+#   geometry.height: dem_agl        ground heights from the DEM (needs the frame's alt_takeoff_pt_dem, a metadata column)
+#   geometry.dem: <UTM raster>      scripts/ops/prepare_dem_pokhran.py --dem-dir data/processed/dem (Copernicus GLO-30 N26/N27 E071, 30 m, map CRS)
+#   geometry.dem_scope: pnp         the DEM only in the PnP solves (canvas view, render match, refine); retrieval, verify, recentre /
+#                                   consensus and the rendering keep the take-off height, as in rudra_v2
+# Earlier result (PR #62, 378 Pokhran dev frames, V7 off, perfect-gate score, FITTED ON EVALUATION FRAMES): flat 0.9127, DEM everywhere 0.9294,
+# DEM in PnP only 0.9341. Not yet run with the V7 gate; V7 is not refitted.
+# Everything else = experiments/rudra_v2.yaml (its header below).
+# rudra_v2 (2026-12-01): rudra_v1_safe + the render-match re-rank of rudra_v1_rr_zncc_rm (final-submission candidate).
+#   Re-rank (geoloc/coarse/cfog_rerank.py), the three keys marked NEW plus two new weights:
+#     coarse.rerank.input_scale: unit         query gray 0-1 like the map (fix 2; CFOG's epsilon was 65,025x weaker on the query)
+#     coarse.rerank.score: zncc               zero-mean normalised cross-correlation instead of the masked mean cosine (fix 1b)
+#     coarse.rerank.render_match: enabled     CFOG and MIND score the photo against the map drawn in its own view
+#     fusion weights 1 / 1 / 1 (z_dino + z_cfog + z_mind) instead of rudra_v1's 1 / 0.3 / 2.0
+#   Decision layer as rudra_v1_safe: V7 gate + require_verified + on_load_error base_gate, one-thread gate (code).
+# Earlier results (500 real Pokhran frames): Kaggle kg_rudra_v1_rr_zncc_rm 75b479 (T4, PyTorch engines, 60 s limit, old gate code)
+# 4561 points / 490 answered / 0 wrong; laptop rudra_v1_safe b70673 4535 / 490 / 0. This is the first laptop (TensorRT) run.
+# V7 is NOT refitted: it reads ss_fused_gap, and the fused scores change with these keys (a synthetic refit can follow).
+name: rudra_v2_dem
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W (932a7744) + XoFTR OrthoThermal (2c7492d7) + timing-free V7; recorded as ideaforge_high
+frames: all
+changes:                            # = experiments/rudra_v1_safe.yaml with the re-rank of experiments/rudra_v1_rr_zncc_rm.yaml
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: cfog+mind                       # three-way re-rank
+  coarse.rerank.mind: {alpha: 1.0, radius: 1, sigma: 1.0}   # alpha_mind (rudra_v1: 2.0)
+  coarse.cfog.alpha: 1.0                                    # alpha_cfog (rudra_v1: 0.3)
+  coarse.rerank.input_scale: unit                           # NEW
+  coarse.rerank.score: zncc                                 # NEW
+  coarse.rerank.render_match: {enabled: true, min_agl_m: 0.0, max_offnadir_deg: 75.0}   # NEW
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  verify.top_k: 15
+  coarse.nms.top_k: 40
+  # the answer gate: the Venn-Abers V7 alone (geoloc/serve/va.py) + rudra_v1_safe's two safety keys
+  decide.gate2: {enabled: false}    # va_gate refuses to run together with gate2 / high_alt_min_conf
+  decide.va_gate: {enabled: true, file: gate_v7.joblib, on_load_error: base_gate}
+  decide.min_candidates_checked: 1
+  decide.require_verified: true
+  # the precision chain (geoloc/verify/precision.py)
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: a label-free refit on Pokhran frames
+  verify.render_match: {mode: best}  # geoloc/verify/render_match.py
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles); the matcher default is 0.3
+  # the DEM in the PnP solves (geoloc/verify/pnp.py, geoloc/verify/render_match.py)
+  geometry.height: dem_agl
+  geometry.dem: data/processed/dem/pokhran_glo30_utm.tif
+  geometry.dem_scope: pnp

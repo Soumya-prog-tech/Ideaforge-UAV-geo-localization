@@ -1,0 +1,80 @@
+# ideaforge d1 (500 thermal frames over one Pleiades Neo tile). Loader and the meaning of every column:
+# geoloc/io/ideaforge.py. Prepare + build, in this order:
+#   uv run python -m geoloc.io.ideaforge prepare-images
+#   uv run python -m geoloc.io.ideaforge prepare-sat
+#   uv run python -m geoloc.io.ideaforge prepare-map
+#   uv run python -m geoloc.io.ideaforge build
+#   uv run python scripts/make_priors.py --dataset ideaforge
+#   uv run python scripts/encode_map.py --site ideaforge_small_sat --cells 4 8 16
+# Given by ideaforge: lat/lon_gtruth is the drone position, `alt` is the height above ground.
+
+paths:
+  root: data/d1
+  sat: data/small_sat_area/PNEO3_acq20260114_dela3b31007.tif   # 6 bands uint16, 0.3 m, EPSG:32643
+  prepared: data/processed/ideaforge                           # images/ (8-bit, undistorted), sat_rgb8.tif
+  cameras: configs/cameras_ideaforge.yaml
+  out: data/processed/ideaforge_meta.parquet
+  map_dir: data/processed/maps/ideaforge_small_sat             # O1 output (prepare-map)
+
+camera_id: IDEAFORGE_IR
+utm_epsg: 32643                # UTM 43N: the tile's zone (grid convergence is taken here)
+site: ideaforge_d1             # every frame: one site, one map
+map_site: ideaforge_small_sat
+
+images:
+  stretch_percentiles: [1, 99] # per frame, after undistortion: raw 16-bit counts -> 8 bit
+
+satellite:
+  rgb_bands: [1, 2, 3]         # R, G, B (band 4 = NIR; notebook section 4)
+  stretch_percentiles: [2, 98] # one stretch per band over the whole tile
+
+# Facts and conventions of the metadata (checked by scripts/check_ideaforge_conventions.py).
+conventions:
+  heading_offset_deg: 180      # the image top points along true azimuth yaw + 180 (notebook section 7)
+  pitch_sign: -1               # tilt_pitch_deg (pose: > 0 towards the image top) = pitch_sign * wrapped metadata pitch
+  roll_sign: 1                 # tilt_roll_deg = roll_sign * wrapped metadata roll   (checked: see docs/IDEAFORGE.md)
+
+# Held-out blocks (region_group = 500 m blocks of the drone position): chosen once by scripts/make_ideaforge_split.py
+# (123 frames = 25 %, altitude mix closest to the whole set; metadata only, no model result). split = test, locked.
+splits:
+  test_groups: [rg_596_4230, rg_596_4231, rg_597_4232, rg_598_4233]
+
+map_prep:
+  src_nodata: 0                # the 8-bit RGB tile: pixels whose bands are all 0 are no-data
+
+rules:
+  map_valid_min_frac: 0.9      # map_valid_frac below this -> flagged map_edge
+  read_px: 64
+
+texture:
+  quantiles: [0.3333, 0.6667]
+
+# Benchmark profile (geoloc/eval/datasets.py; scripts/benchmark.py --dataset ideaforge, scripts/make_priors.py).
+benchmark:
+  meta: data/processed/ideaforge_meta.parquet
+  priors: data/processed/priors_ideaforge.parquet
+  image_root: data/processed/ideaforge   # photo = image_root / row[image_path_column] (the prepared frames)
+  image_path_column: path
+  cameras: configs/cameras_ideaforge.yaml
+  map_site: ideaforge_small_sat
+  extra_flags: [outside_map, map_edge]
+  priors_options:
+    centre: [lat, lon]           # the scored truth = the drone position
+    seeding: name
+  sets:                          # every N-th frame (one site: filename order)
+    ideaforge_smoke: {split: dev, every: 40, limit: 10}   # 10 frames: does it run
+    ideaforge_dev_quick: {split: dev, every: 4}           # ~95 frames
+    ideaforge_dev: {split: dev, every: 1}                 # the 377 tuning frames: experiments
+    ideaforge_test: {split: test, every: 1}               # the 123 held-out frames (--confirm-test): final reports
+  default_set: ideaforge_dev
+  breakdown_columns: [alt_band, texture_tag]
+  block_column: sub_flight       # 250 m blocks of the drone position
+  baseline_exp: null
+  data_hash: "946b0c035b31c15c"  # meta + priors (data_hash); quoted: hex digits can read as a number
+  config_overrides:
+    coarse:
+      levels_m: [4, 8, 16]
+    # results go to the main benchmarks/results_full.csv (full log, dataset column ideaforge) and results.csv (readable table), like every dataset
+    scoring:
+      mode: sigma
+      truth: {lat: gnss_lat, lon: gnss_lon}   # the drone position

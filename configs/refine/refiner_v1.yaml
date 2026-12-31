@@ -1,0 +1,55 @@
+# Pose refiner v1 (docs/analysis/refiner_design.md, docs/analysis/refiner_build.md). Data: the refine data v1 (feat/synth-engine 2855bf7).
+data:
+  root: /media/soumya/Windows-SSD/geoloc/refine_data/v1
+  subset: all
+  train_split: train
+  val_split: val
+  val_n: 256                 # val examples evaluated every epoch (fixed sample, fixed draws)
+  workers: 6
+  settings:                  # geoloc.refine.prior_view.PriorViewSettings
+    n_anchors: 500           # PiLoT / v2: 500 geo-anchors
+    erode: 2
+    meta_tilt_sd: 0.5        # deg, noise of the synthetic "metadata" pitch / roll (tilt prior target)
+    meta_alt_sd: 0.01        # fraction, noise of the synthetic "metadata" height (height prior target)
+    mix:
+      p_matched: 0.5
+      matched_yaw_sd: 1.65   # cf6dd8: SD of PnP heading minus the coarse candidate offset (n 485)
+      matched_tilt_sd: 1.0
+      matched_alt_sd: 0.025
+      wide_k: 5.0
+      wide_yaw: 8.0
+      wide_tilt: 2.0
+      wide_alt: 0.05
+net:
+  in_ch: 1
+  decoder: [128, 64, 32]
+  dim: 32
+solver:                      # geoloc.refine.lm.SolverConfig
+  iters: [4, 3, 2]           # levels 0, 1, 2 (run 2 -> 1 -> 0: 2, 3, 4 iterations)
+  schedule: [2, 2, 1, 1, 1, 0, 0, 0, 0]
+  robust_c: 0.1
+  damping_range: [-6.0, 5.0]
+  damping_init_log10: -2.0   # initial lambda 0.01 x diag(H) (10 ** -0.5 converged slowly in the oracle check)
+  min_visible: 0.3
+  keep: 32
+  grid_xy_sigma: [-2.0, -1.0, 0.0, 1.0, 2.0]
+  grid_yaw_deg: [-8.0, -6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0, 8.0]
+  detach_steps: true
+  tilt: {enabled: false, sigma: 1.0, weight: 1.0, gate: 3.0}
+  height: {enabled: false, sigma: 0.03, weight: 1.0, gate: 3.0}
+train:
+  out_root: /media/soumya/Windows-SSD/geoloc/refiner_runs
+  epochs: 30
+  batch_size: 8
+  val_batch_size: 4
+  lr: 1.0e-3
+  lr_step_epochs: 10
+  lr_gamma: 0.25
+  amp: true
+  learn_damping: true
+  damping_lr_scale: 100.0    # PixLoc trains its damping constant with 100 x the learning rate
+  grad_clip: null
+  log_every: 20
+  ckpt_every_steps: 1000
+  val_grid: true
+  seed: 0

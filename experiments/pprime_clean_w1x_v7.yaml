@@ -1,0 +1,39 @@
+# pprime_clean_w1x_v7 (2026-11-30) = experiments/pprime_clean_w1x.yaml (37a0eb) with ONE change: the answer gate.
+#   gate2 + high_alt_min_conf (t8k) -> the Venn-Abers V7 gate alone, no rescue rule (decide.va_gate; geoloc/serve/va.py, docs/GATE_VA.md).
+#   V7 file: /media/soumya/Windows-SSD/geoloc/gate_va/hw1x/gates/gate_v7.joblib (sha256 3e504a98...), fitted on the 2000 synthetic Pokhran-map
+#   frames of the w1x build (scripts/gate2_from_map.py render + serve, scripts/gate_va/fit_gate_va.py); no real frame in its fit.
+#   37a0eb replay through serve's va.apply (500 frames): current 4474 / 0 wrong / 482 answered; V7 4537 / 0 / 489; V7 + r2 4482 / 0 / 482.
+#   r2 vetoed 7 V7 rescues on this set, all of them right answers (-55 points), and V7 gave 0 wrong without it: user's choice 2026-11-30 =
+#   V7 alone (was pprime_clean_w1x_v7r2). To add r2 back: decide.va_gate.rescue {rule: consensus, max_spread_sigma: 1.0, min_cs_used: 3}.
+# Label: clean values + W_clean + XoFTR_OrthoThermal (training data confirmed clean by the user) + f 0.985 (Pokhran-fitted). Frames: all 500 (the 378 dev / 122 locked list is not here).
+name: pprime_clean_w1x_v7
+owner: Soumya Jhunjhunwala
+dataset: ideaforge_high_clean_w1x   # all 500 frames; models = clean W (932a7744) + XoFTR OrthoThermal (2c7492d7); recorded as ideaforge_high
+frames: all
+changes:                            # = experiments/pprime_f985_render_match_best_high.yaml (Kaggle pair: +283 points over P' without render match, docs/RENDER_MATCH.md)
+                                    # = experiments/precision_high.yaml (ca49f4) +
+  coarse.levels_m: [8, 16, 32, 64]
+  verify.gsd_mode: floor
+  map_prep.serve_overview_factors: [2, 4, 8, 16]
+  coarse.rerank.descriptor: mind
+  coarse.rerank.mind: {alpha: 1.5, radius: 1, sigma: 1.0}   # FITTED on d1 + synthetic (scripts/analysis/alpha_sweep.py); was alpha 3.0 (swept on Pokhran)
+  coarse.high_alt_nms: {above_m: 1200, radius_frac: 0.1, k: 200}   # FITTED on 668 synthetic frames >= 600 m (scripts/analysis/nms_choice.py); was 0.25 / 80 above 1000 m (probed on Pokhran)
+  verify.high_alt: {above_m: 600, gsd_mode: adaptive}
+  verify.very_high_alt: {above_m: 2000, max_upsample: 0.7}
+  verify.engine: trt
+  # Vendetta675 f205ab config_used.yaml (nano_t8k config.yaml): candidate counts
+  verify.top_k: 15                  # was 10
+  coarse.nms.top_k: 40              # was 10 (re-rank pool stays coarse.cfog.k 50, 80 at >= 1000 m)
+  # the answer gate: the Venn-Abers V7 alone (header); gate2 of pprime_clean_w1x switched off
+  decide.gate2: {enabled: false}    # replaced by the VA gate (va_gate refuses to run together with gate2 / high_alt_min_conf)
+  decide.va_gate: {enabled: true, file: gate_v7.joblib}
+  decide.min_candidates_checked: 1
+  # The precision chain (geoloc/verify/precision.py), defaults of the request (the synthetic choice of max_shift_frac / Huber is not possible
+  # yet: the synthetic harness mode is not built). Every stage's position is logged (sig_v_prec_*): scripts/analysis/precision_offline.py
+  # scores none / each alone / pairs / all from this one run.
+  fine.pnp: {refine: {huber_px: 1.5, rounds: 2, reselect_px: 3.0, max_move_sigma: 0.5, weights: conf}}
+  verify.recentre: {max_shift_frac: 0.2, rule: keep_better}
+  verify.consensus: {passes: 3, offset_frac: 0.1, scales: [0.95, 1.05], max_elapsed_s: 18.0}
+  serve.camera_f_scale: 0.985        # NOT CLEAN: 0.985 is a label-free refit on Pokhran frames (pprime_clean uses the stated focal 1.0)
+  verify.render_match: {mode: best}    # geoloc/verify/render_match.py; the gate (trained on canvas runs) does not read the render-match signals
+  verify.xoftr.coarse_thr: 0.1       # chosen on the tile benchmark (d1 + synthetic tiles, fit data); the matcher default is 0.3

@@ -1,0 +1,19 @@
+# The full run: 30 epochs on the clean train list (refine data v1, subset clean; 28 014 examples, 3 501 steps per epoch at batch 8).
+# refiner_v1 settings: batch 8, AMP, Adam 1e-3 (damping x100), StepLR x0.25 every 10 epochs. Validation every epoch on 256 fixed
+# clean val examples (single start + grid; per altitude band and matched / wide: val.jsonl, val_rows/), status.log one line per epoch,
+# a checkpoint per epoch (epNNN.pt) + last.pt + best.pt (lowest grid median error / sigma).
+base: refiner_v1.yaml
+data:
+  subset: clean
+train:
+  epochs: 30
+  batch_size: 8
+  lr_step_epochs: 10
+  lr_gamma: 0.25
+  amp: true
+  val_grid: true
+  keep_epoch_ckpts: true
+  early_stop:
+    val_rise_epochs: 3          # grid median error / sigma higher than the epoch before, 3 epochs in a row
+    nonfinite_consecutive: 50   # 50 consecutive non-finite training losses
+    nonfinite_epoch_frac: 0.05  # or >= 5 % of an epoch's steps
